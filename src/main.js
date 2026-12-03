@@ -8,7 +8,7 @@ import { sfx, music, setMute, unlock } from './audio.js';
 const A = 'assets/', KEY = 'aces_of_the_hollow_v1';
 const app = document.getElementById('app');
 const $ = (s, e = app) => e.querySelector(s), $$ = (s, e = app) => [...e.querySelectorAll(s)];
-const wait = ms => new Promise(r => setTimeout(r, ms * (G.fast ? 0.35 : 1)));
+const wait = ms => new Promise(r => setTimeout(r, ms * (G.fast ? 0.35 : G.meta.brisk ? 0.55 : 1)));
 const ic = (id, cls = '') => `<svg class="i ${cls}"><use href="#${id}"/></svg>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -96,7 +96,7 @@ function help() {
     <p><b>Open lines.</b> With two cards a turn, any line already holding <b>three</b> can be finished by whoever moves next. The studs on the Slab's rim wake for such lines, <b class="gold">amber</b> at three and <b class="bad">red</b> at four: strike them yourself, or leave them for your foe. The foe's last two cards wear a red edge.</p>
     <p>Choose a card and the stones tell you what it does: a bright stone strikes now, a dashed one strikes once a second card from your hand finishes the line.</p>
     <p>Laying cards and striking fills your <b>Resolve</b>; spend it on your calling's skill. <b>Redraw</b> throws your whole hand away for a new one and ends your turn (a Rogue plays on).</p>
-    <p>A <b>Hollow</b> card stands for whatever card serves the line best.</p>`, [{ t: 'Understood', v: 1, cls: 'primary' }]);
+    <p>A card you have just laid can be taken back with a tap, until it strikes. A <b>Hollow</b> card stands for whatever card serves the line best.</p>`, [{ t: 'Understood', v: 1, cls: 'primary' }]);
 }
 
 function pickClass() {
@@ -174,12 +174,20 @@ function leave() {
   const how = RUN.advance(r);
   if (how === 'won') return ending(true);
   save(); road();
-  if (how === 'chapter') { sfx('bell'); toast(`${RUN.chapterOf(r).name}`); }
+  if (how === 'chapter') { sfx('bell'); chapterCard(r); }
 }
 
+/** A new land: its name across the road for a moment (a tap sends it on). */
+function chapterCard(r) {
+  const ch = RUN.chapterOf(r), d = document.createElement('div'); d.className = 'chcard';
+  d.innerHTML = `<small>Chapter ${r.chapter + 1} of ${CHAPTERS.length}</small><h2>${ch.name}</h2><div class="rule"></div><p>${ch.sub}</p>`;
+  const go = () => { d.classList.add('out'); setTimeout(() => d.remove(), 450); };
+  d.onclick = go; app.firstChild.appendChild(d); setTimeout(go, G.fast ? 900 : 2400);
+}
 async function menu() {
-  const v = await modal('Aces of the Hollow', `<p class="dim" style="text-align:center">${esc(G.run.name)}, level ${G.run.lvl} · ${RUN.chapterOf(G.run).name}</p>`, [{ t: G.meta.mute ? 'Sound: off' : 'Sound: on', v: 'mute' }, { t: 'Rules', v: 'how' }, { t: 'Title', v: 'title' }, { t: 'Back', v: 0, cls: 'primary' }].map(b => ({ ...b, cls: (b.cls || '') + ' sm' })));
+  const v = await modal('Aces of the Hollow', `<p class="dim" style="text-align:center">${esc(G.run.name)}, level ${G.run.lvl} · ${RUN.chapterOf(G.run).name}</p>`, [{ t: G.meta.mute ? 'Sound: off' : 'Sound: on', v: 'mute' }, { t: G.meta.brisk ? 'Pace: brisk' : 'Pace: steady', v: 'pace' }, { t: 'Rules', v: 'how' }, { t: 'Title', v: 'title' }, { t: 'Back', v: 0, cls: 'primary' }].map(b => ({ ...b, cls: (b.cls || '') + ' sm' })));
   if (v === 'mute') { G.meta.mute = !G.meta.mute; setMute(G.meta.mute); save(); }
+  else if (v === 'pace') { G.meta.brisk = !G.meta.brisk; save(); toast(G.meta.brisk ? 'Brisk: the foe plays quicker' : 'Steady: every card in its time'); }
   else if (v === 'how') help();
   else if (v === 'title') { save(); title(); }
 }
@@ -354,6 +362,28 @@ function sync(deal) {
   $('#bend').disabled = !mine;
   $('#say').textContent = B.over >= 0 ? '' : G.aim ? 'Choose a card on the Slab' : mine ? (B.left > 0 ? `Lay ${B.left} card${B.left > 1 ? 's' : ''}` : 'No more cards this turn') : B.turn === 1 ? `${F.name.split(' ').slice(-1)[0]} is thinking…` : '';
   hints();
+  coach(mine);
+}
+/** A traveller's first fights come with a word at the right moment, each said once (G.meta.tips): [id, when, done, text]. */
+const TIPS = [
+  ['lay', B => true, B => B.laid > 0, 'Tap a card in your hand, then an empty stone. You may lay two a turn.'],
+  ['hint', B => $('.cell.hit, .cell.set'), B => G.sel == null, 'A bright stone finishes a line: the number is the blow you strike. A dashed one strikes once a second card from your hand finishes that line.'],
+  ['open', B => $('.gauge.open, .gauge.hot'), B => !$('.gauge.open, .gauge.hot'), 'A lit stud on the rim marks a line holding three cards or more. Whoever moves next can finish it: strike it yourself, or think twice before you leave it.'],
+  ['undo', B => B.undo, B => !B.undo, 'Laid it in the wrong place? Tap that card again to take it back.'],
+  ['skill', B => BT.canSkill(B), B => !BT.canSkill(B), B => `${BT.SKILLS[B.sides[0].skill].name} is ready: tap it to spend your Resolve.`],
+];
+let tipOn = null;
+function coach(mine) {
+  const B = G.B, seen = G.meta.tips ||= {};
+  if (tipOn && (!tipOn.el.isConnected || (tipOn.done && tipOn.done(B)))) { tipOn.el.remove(); tipOn = null; }
+  if (tipOn || !mine) return;
+  const t = TIPS.find(([id, when]) => !seen[id] && when(B)); if (!t) return;
+  seen[t[0]] = 1; save();
+  const el = document.createElement('div'); el.className = 'tip'; el.innerHTML = `<b>A word</b>${typeof t[3] === 'function' ? t[3](B) : t[3]}`;
+  const off = () => { el.remove(); if (tipOn && tipOn.el === el) tipOn = null; };
+  el.onclick = off;
+  app.firstChild.appendChild(el); tipOn = { el, done: t[2] };
+  setTimeout(() => { if (tipOn && tipOn.el === el) { el.classList.add('out'); setTimeout(off, 400); } }, 9000);
 }
 function hints() {
   const B = G.B, mine = B.turn === 0 && !G.busy && B.over < 0;
