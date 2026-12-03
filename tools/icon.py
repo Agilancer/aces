@@ -17,7 +17,7 @@ def the_a():
     g.putalpha(ImageChops.multiply(g.getchannel('A'), fade))
     return g.crop(g.getchannel('A').point(lambda v: 255 if v > 96 else 0).getbbox())  # trimmed to the solid letter
 
-AXIS = 112 / 173  # the spade's upright, as a share of the trimmed A's width: the A is centred on it, not on its long left tail
+AXIS = 118.7 / 173  # the spade's upright, as a share of the trimmed A's width: the A is centred on it, not on its long left tail
 
 A = the_a()
 
