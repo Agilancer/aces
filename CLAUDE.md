@@ -9,6 +9,7 @@ python3 -m http.server 8200               # from the repo root; dev: /?cls=wizar
 node tools/check.mjs [runs=40] [-v]       # the hand reader, then whole runs on auto-play per calling (how far, life lost a fight)
 python3 tools/gather.py /path/to/hollowbound   # assets/ from a Hollowbound checkout: only what data.js and audio.js name; also src/foley.js
 python3 tools/import.py /path/to/velscour      # the pedlar and the chests (assets/props) from a Velscour checkout
+python3 tools/icon.py                          # favicon, app icons and the link-preview card, cut from assets/ui/title.webp
 ```
 `window.ACES = { G, BT, RUN }` is the debug hook. Save: one localStorage entry, `aces_of_the_hollow_v1`.
 
