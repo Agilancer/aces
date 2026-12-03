@@ -108,7 +108,7 @@ function begin(B, ev) {
     for (const c of cells) B.board[c] = { seal: 3 };
     if (cells.length) ev.push({ t: 'seal', w, cells });
   }
-  B.undo = null; B.laid = 0;
+  B.undo = null; B.laid = 0; B.redrawn = false;
   if (S.st.frozen > 0) { S.st.frozen--; ev.push({ t: 'frozen', w }); B.left = 0; endTurn(B, ev); return; }
   B.left = Math.max(1, S.plays - (S.st.chill > 0 ? 1 : 0));
   if (S.st.chill > 0) { S.st.chill--; ev.push({ t: 'chilled', w }); }
@@ -175,12 +175,14 @@ export function endTurn(B, ev = []) {
   return ev;
 }
 
-/** Throw the whole hand away for a new one. Only before laying anything; it ends the turn. */
+/** Throw the whole hand away for a new one. Only before laying anything; it ends the turn (a quick hand, `sleight`, deals anew and plays on, once a turn). */
+export const canRedraw = B => B.over < 0 && B.laid === 0 && !B.redrawn;
 export function redraw(B) {
-  const ev = []; if (B.over >= 0 || B.laid > 0) return ev;
+  const ev = []; if (!canRedraw(B)) return ev;
   const S = B.sides[B.turn];
   B.burned.push(...S.hand); S.hand = [];
   ev.push({ t: 'redraw', w: B.turn });
+  if (S.perks.sleight) { fill(B, S); B.redrawn = true; B.undo = null; return ev; }
   return endTurn(B, ev);
 }
 

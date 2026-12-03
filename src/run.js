@@ -78,11 +78,13 @@ export function winFight(run, node, hp, potions) {
   run.gold += gold; run.xp += [0, 2, 4, 6][k];
   const ups = [];
   while (run.xp >= need(run)) { run.xp -= need(run); run.lvl++; run.hp = Math.min(totals(run).max, run.hp + 5 + Math.round(totals(run).max * 0.15)); ups.push(run.lvl); }
-  const out = { gold, ups, picks: k > 1 ? offers(run, r, 3, k === 3 ? 1 : 0) : null, potion: k > 1 };
+  const out = { gold, ups, picks: k > 1 ? offers(run, r, 3, k === 3 ? 1 : 0) : null, potion: k > 1 && run.potions < MAX_POTIONS };
   if (out.potion) run.potions++;
+  else if (k > 1) { out.gold += 15; run.gold += 15; out.fullBelt = true; }
   return out;
 }
 export const need = run => 4 + run.lvl;
+export const MAX_POTIONS = 3;
 const owned = run => [run.weapon, run.armour, ...run.charms];
 export function offers(run, r, n, up = 0, slots = null) {
   const lo = Math.max(1, run.chapter), hi = Math.min(5, run.chapter + 1 + up), have = owned(run);
@@ -96,6 +98,8 @@ export function shopStock(run) {
   const gear = offers(run, r, 2, 0, ['weapon', 'armour']), ch = offers(run, r, 3, 0, ['charm']);
   return { items: [...gear, ...ch], potion: 25 + run.chapter * 5, mend: 20 + stage(run) * 2 };
 }
+/** What the pedlar asks to turn out his packs for fresh wares, the n-th time at this stop. */
+export const rerollCost = n => 15 + 15 * n;
 /** Take an item (bought or given). A full charm row needs `replace` (index). Returns false if it cannot be done. */
 export function take(run, id, replace = -1) {
   const it = ITEM[id]; if (!it) return false;

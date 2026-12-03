@@ -1,11 +1,11 @@
 // ACES OF THE HOLLOW — who you are, what you carry, where the road goes and what waits on it.
 export const CLASSES = {
-  paladin: { icon: [1, 3], name: 'Paladin', hp: 80, atk: 5, skill: 'heal', perks: { armor: 1 }, passive: 'Aegis', ptext: 'Every blow against you lands 1 lighter.' },
-  barbarian: { icon: [8, 0], name: 'Barbarian', hp: 90, atk: 5, skill: 'bloodlust', perks: { rage: 1 }, passive: 'Rage', ptext: 'Each tenth of your life lost adds a tenth to your blows (to +60%).' },
-  rogue: { icon: [0, 1], name: 'Rogue', hp: 76, atk: 5, skill: 'palm', perks: { handSize: 1 }, passive: 'Deep Sleeves', ptext: 'You hold five cards instead of four.' },
-  wizard: { icon: [1, 0], name: 'Wizard', hp: 66, atk: 5, skill: 'immolate', perks: { runeAll: 1 }, passive: 'Runecraft', ptext: 'Suit runes wake with two cards of a suit and bite one step harder.' },
-  necromancer: { icon: [3, 1], name: 'Necromancer', hp: 66, atk: 5, skill: 'exhume', perks: { tithe: 2 }, passive: 'Soul Tithe', ptext: 'Whenever a line burns, whoever struck it, you mend 2.' },
-  ranger: { icon: [6, 0], name: 'Ranger', hp: 70, atk: 5, skill: 'mark', perks: { diag: 0.5, seer: 1 }, passive: 'Keen Eye', ptext: 'You see the foe\'s hand, and your diagonals hit half again as hard.' },
+  paladin: { icon: [1, 3], name: 'Paladin', hp: 80, atk: 5, skill: 'heal', perks: { armor: 1 }, passive: 'Aegis', ptext: 'Every blow against you lands 1 lighter.', play: "Hard to wound and slow to fall; mends when it counts." },
+  barbarian: { icon: [8, 0], name: 'Barbarian', hp: 90, atk: 5, skill: 'bloodlust', perks: { rage: 1 }, passive: 'Rage', ptext: 'Each tenth of your life lost adds a tenth to your blows (to +60%).', play: "Grows deadlier as it bleeds. Bloodlust lays four cards in one turn." },
+  rogue: { icon: [0, 1], name: 'Rogue', hp: 84, atk: 5, skill: 'palm', perks: { handSize: 1, sleight: 1 }, passive: 'Deep Sleeves', ptext: 'You hold five cards, and a Redraw deals you a new hand without ending your turn.', play: "Many cards, many choices. Palm lifts the card your foe was counting on." },
+  wizard: { icon: [1, 0], name: 'Wizard', hp: 66, atk: 5, skill: 'immolate', perks: { runeAll: 1 }, passive: 'Runecraft', ptext: 'Suit runes wake with two cards of a suit and bite one step harder.', play: "Every suit wakes a rune. Frail, but the Slab burns for you." },
+  necromancer: { icon: [3, 1], name: 'Necromancer', hp: 66, atk: 5, skill: 'exhume', perks: { tithe: 2 }, passive: 'Soul Tithe', ptext: 'Whenever a line burns, whoever struck it, you mend 2.', play: "Every burned line feeds you, and a Hollow card makes any hand." },
+  ranger: { icon: [6, 0], name: 'Ranger', hp: 70, atk: 5, skill: 'mark', perks: { diag: 0.5, seer: 1 }, passive: 'Keen Eye', ptext: 'You see the foe\'s hand, and your diagonals hit half again as hard.', play: "Reads the foe's hand and strikes hardest along the long diagonals." },
 };
 
 // a weapon's picture is a held-gear icon of Hollowbound's (assets/sprites/held/<set>: sheet size, the 48px icon's corner); a charm's one of the goods
@@ -19,7 +19,7 @@ const A = (id, name, tier, hp, perks, text) => ({ id, name, slot: 'armour', tier
 const C = (id, name, tier, perks, text) => ({ id, name, slot: 'charm', tier, perks, text, good: GOODS[id] });
 export const ITEMS = [
   W('falchion', 'Notched Falchion', 1, 1, {}, ''),
-  W('dirk', "Gambler's Dirk", 1, 1, { hand: { pair: 1 } }, 'A Pair strikes as Two Pair.'),
+  W('dirk', "Gambler's Dirk", 2, 1, { hand: { pair: 1 } }, 'A Pair strikes as Two Pair.'),
   W('barrow', 'Barrow Blade', 2, 2, {}, ''),
   W('cinder', 'Cinder Brand', 2, 2, { rune: { 1: 1 } }, 'Embers burn a step hotter.'),
   W('hook', "Tidecaller's Hook", 2, 2, { rune: { 2: 1 } }, 'Tides chill a step deeper.'),
@@ -36,12 +36,12 @@ export const ITEMS = [
   A('plate', 'Thornwall Plate', 3, 20, { armor: 1 }, 'Blows land 1 lighter.'),
   A('ossuary', 'Ossuary Plate', 4, 26, { armor: 2 }, 'Blows land 2 lighter.'),
   A('harness', "Castellan's Harness", 5, 40, { armor: 2 }, 'Blows land 2 lighter.'),
-  C('die', 'Loaded Die', 1, { hand: { pair: 1 } }, 'Pairs strike +1.'),
+  C('die', 'Loaded Die', 3, { hand: { pair: 1 } }, 'Pairs strike +1.'),
   C('skulls', 'Twin Skulls', 1, { hand: { twopair: 1 } }, 'Two Pair strikes +1.'),
   C('knot', "Hangman's Knot", 2, { hand: { three: 2 } }, 'Three of a Kind strikes +2.'),
-  C('road', "Pilgrim's Road", 2, { hand: { straight: 3 } }, 'Straights strike +3.'),
-  C('opal', 'Blood Opal', 2, { hand: { flush: 3 } }, 'Flushes strike +3.'),
-  C('fullb', 'Full Barrow', 3, { hand: { full: 4 } }, 'Full Houses strike +4.'),
+  C('road', "Pilgrim's Road", 1, { hand: { straight: 4 } }, 'Straights strike +4.'),
+  C('opal', 'Blood Opal', 1, { hand: { flush: 5 } }, 'Flushes strike +5.'),
+  C('fullb', 'Full Barrow', 2, { hand: { full: 5, four: 4 } }, 'Full Houses strike +5, Four of a Kind +4.'),
   C('whet', 'Whetstone', 1, { rune: { 0: 1 } }, 'Blades rend a step harder.'),
   C('heart', 'Ember Heart', 1, { rune: { 1: 1 } }, 'Embers burn a step hotter.'),
   C('bell', 'Drowned Bell', 2, { rune: { 2: 1 } }, 'Tides chill a step deeper.'),

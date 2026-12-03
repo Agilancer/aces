@@ -24,7 +24,8 @@ three charms.
 - `src/cards.js` deck and `evalLine`; `battle.js` the rules as pure functions returning events (`place`, `endTurn`, `redraw`,
   `useSkill`, `peek`; `think` / `autoTurn` are the foe's wits and the headless player); `data.js` callings, items, traits,
   chapters (creatures by `[group, sheet]` of `assets/bestiary.json`); `run.js` the road, foes' numbers (`mkFoe`), spoils, shops;
-  `main.js` every screen (the Slab is moved by the battle's events as they play); `audio.js` + `foley.js` (Hollowbound's
+  `main.js` every screen (the Slab is moved by the battle's events as they play; `gauges` lights the rim stud of a line at three
+  and four cards, `hints` / `pair` show what a chosen card strikes now or with a second card); `audio.js` + `foley.js` (Hollowbound's
   sound models, copied by gather.py: do not edit here) and the music sets.
 - `css/aces.css`: 1rem is a 39th of the play column (`fit` in main.js), so sizes are tenths of a 390-wide phone; cards are
   sized in em. The metal is Hollowbound's kit (`assets/ui/hb`): a frame is a thin lip, a button a chamfered plate, whatever
@@ -38,5 +39,5 @@ three charms.
   Suits map Blades ♠, Embers ♥, Tides ♦, Graves ♣; a joker is the game's Hollow card. Art comes back as
   `aces-card-art-return.zip` (`parts/` named as in `parts.json`): put those parts in a copy of `kit/` and run
   `python3 cardkit.py build --width=N --out=DIR`.
-- After changing numbers: `node tools/check.mjs` (the auto-player reads the Slab perfectly and never uses the targeted
-  skills; it should win most runs, not all).
+- After changing numbers: `node tools/check.mjs` (the auto-player reads the Slab perfectly, never uses the targeted
+  skills and never redraws, so it undersells the Rogue; it should win most runs, not all).
