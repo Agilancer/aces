@@ -9,17 +9,18 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 UI = Path(__file__).resolve().parents[1] / 'assets/ui'
 title = Image.open(UI / 'title.webp').convert('RGBA')
 
+# The A of ACES, in the title's pixels: the cut runs down the gap between the A and the C, then turns the baseline swash
+# (which runs on under the whole word) into a pointed foot. The left tail is kept whole.
+CUT = [(0, 50), (187, 50), (188, 120), (188, 186), (196, 250), (212, 278), (238, 290), (212, 306), (196, 318), (196, 420), (0, 420)]
+SPADE_X = 141.7  # the spade's upright, in the title's pixels: the A is centred on it, not on its long left tail
+
 def the_a():
-    """The A of ACES with the C beside it and the swash tails faded away."""
-    g = title.crop((0, 70, 196, 372)); w, h = g.size
-    fade = Image.new('L', g.size)
-    fade.putdata([int(255 * min(1, max(0, (192 - x) / 16)) * min(1, max(0, (h - 2 - y) / 40))) for y in range(h) for x in range(w)])
-    g.putalpha(ImageChops.multiply(g.getchannel('A'), fade))
-    return g.crop(g.getchannel('A').point(lambda v: 255 if v > 96 else 0).getbbox())  # trimmed to the solid letter
+    m = Image.new('L', title.size); ImageDraw.Draw(m).polygon(CUT, fill=255)
+    g = title.copy(); g.putalpha(ImageChops.multiply(title.getchannel('A'), m.filter(ImageFilter.GaussianBlur(1))))
+    box = g.getchannel('A').point(lambda v: 255 if v > 96 else 0).getbbox()  # trimmed to the solid letter
+    return g.crop(box), (SPADE_X - box[0]) / (box[2] - box[0])
 
-AXIS = 118.7 / 173  # the spade's upright, as a share of the trimmed A's width: the A is centred on it, not on its long left tail
-
-A = the_a()
+A, AXIS = the_a()
 
 def ember_disc(W, H, cx, cy, r, ring=True):
     S = Image.new('RGBA', (W, H), (10, 8, 16, 255))
