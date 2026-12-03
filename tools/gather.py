@@ -28,7 +28,7 @@ goods = set(re.findall(r"\w+: '(\w+)'", data[data.index('const GOODS'):data.inde
 for g in goods: cp(f'ui/kit/goods/{g}.webp')
 for i in ['gold', 'slot_main', 'slot_chest', 'slot_neck']: cp(f'ui/kit/icons/{i}.webp')
 for f in (HB / 'assets/ui/hb').glob('*.webp'): cp(f'ui/hb/{f.name}')
-for f in ['ui/logo.webp', 'ui/potion_red.png', 'ui/favicon.ico', 'ui/icon-180.png', 'ui/icon-192.png']: cp(f)
+for f in ['ui/potion_red.png', 'ui/favicon.ico', 'ui/icon-180.png', 'ui/icon-192.png']: cp(f)
 for t in set(re.findall(r"tex: '(\w+)'", data)): cp(f'env/textures/surfaces/{t}.png', f'tex/{t}.png')
 for m in set(re.findall(r"'([a-z]+_[a-z0-9_]+)'", audio[audio.index('const MUSIC'):audio.index('export function unlock')])): cp(f'audio/music/{m}.mp3', f'music/{m}.mp3')
 if (HB / 'assets/poker').exists():
