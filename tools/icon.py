@@ -14,7 +14,10 @@ def the_a():
     g = title.crop((0, 70, 196, 372)); w, h = g.size
     fade = Image.new('L', g.size)
     fade.putdata([int(255 * min(1, max(0, (192 - x) / 16)) * min(1, max(0, (h - 2 - y) / 40))) for y in range(h) for x in range(w)])
-    g.putalpha(ImageChops.multiply(g.getchannel('A'), fade)); return g
+    g.putalpha(ImageChops.multiply(g.getchannel('A'), fade))
+    return g.crop(g.getchannel('A').point(lambda v: 255 if v > 96 else 0).getbbox())  # trimmed to the solid letter
+
+AXIS = 112 / 173  # the spade's upright, as a share of the trimmed A's width: the A is centred on it, not on its long left tail
 
 A = the_a()
 
@@ -33,13 +36,13 @@ def ember_disc(W, H, cx, cy, r, ring=True):
 def put_a(S, height, cx, cy):
     w, h = A.size; sc = height / h; g = A.resize((int(w * sc), int(h * sc)), Image.LANCZOS)
     sh = Image.new('RGBA', g.size, (0, 0, 0, 0)); sh.putalpha(g.getchannel('A').filter(ImageFilter.GaussianBlur(height * .018)).point(lambda v: int(v * .8)))
-    x, y = int(cx - g.width * .52), int(cy - g.height / 2)  # the A leans right: sit it a touch left of centre
+    x, y = round(cx - g.width * AXIS), round(cy - g.height / 2)
     S.alpha_composite(sh, (x + int(height * .012), y + int(height * .018))); S.alpha_composite(g, (x, y))
 
 def icon(N, small=False):
     """small: a tab's favicon, where the ring would only blur: no ring, a bigger A."""
     S = N * 4; im = ember_disc(S, S, S / 2, S / 2, S * .44, ring=not small)
-    put_a(im, S * (.98 if small else .84), S / 2, S / 2 + S * (0 if small else .02))
+    put_a(im, S * (.92 if small else .72), S / 2, S / 2)
     return im.resize((N, N), Image.LANCZOS).convert('RGB')
 
 big = icon(512); big.save(UI / 'icon-512.png', optimize=True)
