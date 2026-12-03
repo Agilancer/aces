@@ -1,5 +1,5 @@
 // ACES OF THE HOLLOW — the screens. Rules live in battle.js / run.js; this file only shows them and asks.
-import { SUITS, HANDS, rankName, rng } from './cards.js';
+import { SUITS, HANDS, rankName, rng, reserveIds } from './cards.js';
 import * as BT from './battle.js';
 import { setBestiary, ITEM as ITEMS_BY, TRAITS, CLASSES, CHAPTERS, ROWS } from './data.js';
 import * as RUN from './run.js';
@@ -21,8 +21,16 @@ function fit() {
   document.documentElement.style.fontSize = (w / 39) + 'px';
 }
 addEventListener('resize', fit); fit();
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ run: G.run && !G.run.dead && !G.run.done ? G.run : null, meta: G.meta })); } catch (e) { /* private mode */ } }
+// The run is saved whole and often: where the traveller stands (`pending.at`, the stop entered), and in a fight the fight itself
+// (`pending.fight`, the battle with its dealer's state), so Continue opens exactly the screen that was left.
+function save() {
+  const r = G.run;
+  if (r && G.B && r.pending && r.pending.at) r.pending.fight = { ...G.B, R: G.B.R.state() };
+  try { localStorage.setItem(KEY, JSON.stringify({ run: r && !r.dead && !r.done ? r : null, meta: G.meta })); } catch (e) { /* private mode */ }
+}
 function load() { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { G.meta = { ...G.meta, ...d.meta }; G.run = d.run && d.run.v === 1 ? d.run : null; } } catch (e) { /* a bad save is no save */ } }
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
 
 // ---------------------------------------------------------------------------------------------- pictures
 const IMG = new Map();
@@ -72,11 +80,10 @@ function modal(title, body, buttons, grand = true) {
 
 // ---------------------------------------------------------------------------------------------- title
 function title() {
-  music('title');
+  G.B = null; music('title');                 // a fight left for the title stays in the save, and stops playing here
   const fan = [0, 1, -1, 2, 3].map((x, i) => cardHTML(x < 0 ? { id: 1, w: true } : { id: 0, r: 14, s: x }, '', false, `transform:rotate(${(i - 2) * 17}deg);animation-delay:${i * 70}ms`)).join('');
   show(`<div class="town"></div>
     <h1><img class="logo" src="${A}ui/title.webp" alt="Velscour: Aces of the Hollow"></h1>
-    <p class="tag">Five cards in a line is a blow. Lay them well.</p>
     <div class="fan">${fan}</div>
     <div class="menu">
       ${G.run ? `<button class="btn big primary" data-a="cont">Continue</button>` : ''}
@@ -131,8 +138,12 @@ function pickClass() {
 }
 
 function resume() {
-  const p = G.run.pending;
-  if (p && p.spoils) spoils(p.spoils); else road();
+  const r = G.run, p = r.pending;
+  if (p && p.spoils) return spoils(p.spoils);
+  const node = p && p.at && (r.map[p.at[0]] || [])[p.at[1]];
+  if (!node) return road();
+  if (node.foe && p.fight) return battle(node, p.fight);
+  enter(node);
 }
 
 // ---------------------------------------------------------------------------------------------- the road
@@ -172,7 +183,8 @@ function road(intro) {
   if (intro && r.chapter === 0 && !G.meta.seenHelp) { G.meta.seenHelp = 1; save(); help(); }
 }
 function enter(node) {
-  G.node = node;
+  const r = G.run, i = r.map.findIndex(row => row.includes(node));
+  G.node = node; G.B = null; r.pending = { at: [i, r.map[i].indexOf(node)] };
   if (node.foe) return battle(node);
   if (node.type === 'camp') return camp(node);
   if (node.type === 'shop') return shop(node);
@@ -238,7 +250,7 @@ async function acquire(id) {
 
 function camp(node) {
   const r = G.run, t = RUN.totals(r), n = Math.min(t.max - r.hp, Math.round(t.max * 0.4));
-  music('camp');
+  music('camp'); save();
   show(`<div class="bg" style="background-image:url(${A}tex/${RUN.chapterOf(r).tex}.png)"></div>${topbar('Campfire')}
     <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 1.6rem;gap:1.2rem">
       <div class="big-ic" style="color:#f0a53a;filter:drop-shadow(0 0 2rem #f06a1a)">${ic('i-camp')}</div>
@@ -293,10 +305,14 @@ async function shrine(node) {
 }
 
 // ---------------------------------------------------------------------------------------------- the fight
-function battle(node) {
+function battle(node, saved) {
   const r = G.run, f = node.foe;
-  const { B, ev } = BT.newBattle(RUN.heroSide(r), f, rng((r.seed ^ (r.n++ * 2654435761)) | 0));
-  G.B = B; G.sel = null; G.aim = false; G.busy = true;
+  let B, ev = [];
+  if (saved) {                                // a fight read back from the save: as it stood, the dealer where it was
+    B = { ...saved, R: rng(saved.R) };
+    reserveIds(Math.max(0, ...[...B.board, ...B.deck, ...B.burned, ...B.sides.flatMap(S => S.hand)].filter(c => c && c.id).map(c => c.id)));
+  } else ({ B, ev } = BT.newBattle(RUN.heroSide(r), f, rng((r.seed ^ (r.n++ * 2654435761)) | 0)));
+  G.B = B; save(); G.sel = null; G.aim = false; G.busy = true;
   music(f.kind === 'boss' ? 'boss' : 'fight');
   const ch = RUN.chapterOf(r);
   show(`<div class="bg" style="background-image:url(${A}tex/${ch.tex}.png)"></div>
@@ -318,8 +334,10 @@ function battle(node) {
   app.firstChild.onclick = e => { if (Date.now() - dragged < 350) return; onTap(e); };
   dragging($('#hand'));
   (async () => {
-    if (f.kind !== 'fight') { sfx('boss_roar'); await banner(f.kind === 'boss' ? 'The Lord of the Land' : 'A Champion', f.name, 'turn foe', 1100); }
-    await play(ev); G.busy = false; sync(); if (B.turn === 1) foeTurn();
+    if (f.kind !== 'fight' && !saved) { sfx('boss_roar'); await banner(f.kind === 'boss' ? 'The Lord of the Land' : 'A Champion', f.name, 'turn foe', 1100); }
+    await play(ev); if (G.B !== B) return; G.busy = false;
+    if (B.over >= 0) return finish();
+    sync(); if (B.turn === 1) foeTurn();
   })();
 }
 
@@ -494,18 +512,19 @@ async function onTap(e) {
 /** Play what a move did; then the turn passes if nothing is left to lay, and the foe answers. */
 async function act(ev, stay) {
   const B = G.B; G.busy = true; sync();
-  await play(ev);
+  await play(ev); if (G.B !== B) return;
   if (B.over < 0 && B.turn === 0 && !stay && (B.left <= 0 || !B.sides[0].hand.length)) { await wait(250); await play(BT.endTurn(B)); }
-  G.busy = false;
+  if (G.B !== B) return;
+  G.busy = false; save();
   if (B.over >= 0) return finish();
   sync();
   if (B.turn === 1) foeTurn();
 }
 async function foeTurn() {
   const B = G.B; G.busy = true; sync();
-  await wait(650);
-  await play(BT.autoTurn(B), true);
-  G.busy = false;
+  await wait(650); if (G.B !== B) return;
+  await play(BT.autoTurn(B), true); if (G.B !== B) return;
+  G.busy = false; save();
   if (B.over >= 0) return finish();
   sync(); if (B.turn === 1) foeTurn();
 }
@@ -531,7 +550,7 @@ async function play(ev, foe) {
   const hp = [B.sides[0].hp, B.sides[1].hp];
   for (let i = ev.length - 1; i >= 0; i--) { const e = ev[i]; if (e.t === 'hurt') hp[e.w] += e.n; else if (e.t === 'heal') hp[e.w] -= e.n; }
   for (const e of ev) {
-    if (!$('#slab')) return;
+    if (!$('#slab') || G.B !== B) return;
     switch (e.t) {
       case 'turn':
         if (e.w === 1) $$('#slab .card.fresh').forEach(c => c.classList.remove('fresh'));
@@ -586,11 +605,11 @@ async function finish() {
     $('#fart').classList.add('dead'); sfx('mob_die'); music(null);
     await wait(900);
     const sp = RUN.winFight(r, node, B.sides[0].hp, B.sides[0].potions);
-    node.took = 1; r.pending = { spoils: sp }; save();
+    node.took = 1; G.B = null; r.pending = { spoils: sp }; save();
     spoils(sp);
   } else {
     sfx('die'); music(null); await wait(900);
-    r.dead = true; ending(false);
+    G.B = null; r.dead = true; ending(false);
   }
 }
 

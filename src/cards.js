@@ -30,11 +30,14 @@ export function rng(seed) {
   const f = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   f.int = n => Math.floor(f() * n);
   f.pick = a => a[Math.floor(f() * a.length)];
+  f.state = () => a;                                  // rng(f.state()) carries on from here: a fight survives a save
   f.shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(f() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   return f;
 }
 
 let uid = 1;
+/** A fight read back from a save holds cards numbered up to `n`: new ones must not reuse those numbers. */
+export const reserveIds = n => { if (uid <= n) uid = n + 1; };
 export const card = (r, s) => ({ id: uid++, r, s });
 export const hollow = () => ({ id: uid++, r: 0, s: -1, w: true });
 export function freshDeck(R) {
