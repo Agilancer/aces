@@ -32,5 +32,5 @@ three charms.
 - Pictures: weapons are held-gear icons (`HELD` in data.js), charms goods and gems (`GOODS`), skills a cell of
   `assets/ui/skills/<class>_skills.png` (`icon: [col, row]`). A new creature pool, class, held set, good, texture or track named
   in data.js / audio.js needs `gather.py` run again.
-- After changing numbers: `node tools/check.mjs` (the auto-player reads the Slab perfectly, never uses the targeted
-  skills and never redraws, so it undersells the Rogue; it should win most runs, not all).
+- After changing numbers: `node tools/check.mjs` (the auto-player reads the Slab perfectly and never uses the targeted
+  skills, so it undersells the Rogue, whose Palm is half its kit; it should win most runs, not all).
