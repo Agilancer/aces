@@ -1,0 +1,6 @@
+dist/
+tools/cardkit/kit/deck/
+tools/cardkit/kit/previews/
+tools/cardkit/kit/templates/
+tools/cardkit/kit/*.zip
+__pycache__/

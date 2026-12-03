@@ -53,19 +53,11 @@ h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.05em}
 .pips i.on{background:linear-gradient(180deg,#ffd27a,#d07a18);border-color:#ffdf9a;box-shadow:0 0 .5rem rgba(240,150,40,.7)}
 .pips i.cost{margin-right:.3rem}
 
-/* ---- cards (sized in em: 1em = a tenth of a card's width) */
-.card{position:relative;width:10em;height:13.6em;box-sizing:border-box;border-radius:.7em;background:linear-gradient(160deg,#f6ecd2,#e3d3ad 60%,#cdb98a);border:.14em solid #2a2114;
-  box-shadow:inset 0 0 0 .22em #f9f1dc,inset 0 0 0 .34em rgba(90,70,35,.5),0 .25em .5em rgba(0,0,0,.6);color:var(--c0);font-family:var(--head);overflow:hidden}
-.card.s1{color:var(--c1)}.card.s2{color:var(--c2)}.card.s3{color:var(--c3)}
-.card .rk{position:absolute;left:.75em;top:.42em;font-size:4.6em;font-weight:900;line-height:1;letter-spacing:-.06em;font-style:normal}
-.card .rk.t{letter-spacing:-.12em;left:.5em}
-.card svg{position:absolute;fill:currentColor}
-.card .su{right:.7em;bottom:.7em;width:5.6em;height:5.6em}
-.card .sm{right:.8em;top:.8em;width:2.5em;height:2.5em;opacity:.85}
-.card.w{background:linear-gradient(160deg,#2b2433,#15111b 70%);color:#d9c7ff;border-color:#000;box-shadow:inset 0 0 0 .22em #5b4a78,inset 0 0 1.5em rgba(140,90,255,.35),0 .25em .5em rgba(0,0,0,.6)}
-.card.w .su{left:50%;top:50%;right:auto;bottom:auto;width:6.4em;height:6.4em;transform:translate(-50%,-50%);filter:drop-shadow(0 0 .6em rgba(170,120,255,.9))}
-.card.back{background:var(--field) center/14em #17131a;border-color:#000;box-shadow:inset 0 0 0 .25em #6e5a33,inset 0 0 0 .4em #1a1510,0 .2em .4em rgba(0,0,0,.6)}
-.card.back:after{content:"";position:absolute;inset:0;background:var(--stud) center/5.5em no-repeat}
+/* ---- cards (sized in em: 1em = a tenth of a card's width). Each is a picture laid out by tools/cardkit: a standard card
+   (5:7) in the hand, and on the Slab (.bd, the cell's shape) the same card with a jumbo rank. */
+.card{position:relative;width:10em;height:14em;box-sizing:border-box;border-radius:.5em;background:#e3d3ad center/100% 100% no-repeat;box-shadow:0 .25em .5em rgba(0,0,0,.6)}
+.card.w{background-color:#15111b}
+.card.back{background-image:url(../assets/cards/back.webp);background-color:#17131a}
 
 /* ---- title */
 .title{align-items:center;justify-content:flex-end;text-align:center;background:radial-gradient(80% 45% at 50% 30%,rgba(190,70,20,.28),transparent 70%),linear-gradient(180deg,#120d10,#060507)}
@@ -123,7 +115,7 @@ h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.05em}
   box-sizing:border-box;padding:2em;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:1.1em;
   background:var(--leather);background-size:auto,auto,60em 60em;border:1.6em solid transparent;border-image:var(--hb) 32 / 4.2em / 0 round;box-shadow:0 1em 3em rgba(0,0,0,.8)}
 .cell{position:relative;background:rgba(0,0,0,.5);box-shadow:inset 0 0 0 .3em #2a2218,inset 0 .6em 1.6em #000;border-radius:.8em;display:flex;align-items:center;justify-content:center}
-.cell .card{font-size:1.27em;width:11.6em;height:13em}
+.cell .card{font-size:1.27em;width:11.6em;height:13em;border-radius:.56em}
 .cell.can{box-shadow:inset 0 0 0 .3em #8a6a2c,inset 0 0 1.8em rgba(240,165,58,.25)}
 .cell.hit{box-shadow:inset 0 0 0 .4em #ffcf6a,inset 0 0 2.4em rgba(255,190,80,.6);animation:pulse 1s infinite}
 .cell.dud{box-shadow:inset 0 0 0 .3em #6a6258,inset 0 0 1.6em rgba(160,160,160,.2)}
