@@ -40,9 +40,18 @@ async function creature(cv, idx) {
   g.drawImage(im, a.x, a.y, a.w, a.h, Math.round((W - a.w * k) / 2), Math.round(H - a.h * k), Math.round(a.w * k), Math.round(a.h * k));
 }
 const heroImg = cls => `${A}sprites/select/hd/${cls}.webp`;
-const cardHTML = (c, cls = '') => c.w
-  ? `<div class="card w ${cls}" data-id="${c.id}"><svg class="su"><use href="#sw"/></svg></div>`
-  : `<div class="card s${c.s} ${cls}" data-id="${c.id}"><i class="rk${c.r === 10 ? ' t' : ''}">${rankName(c.r)}</i><svg class="sm"><use href="#s${c.s}"/></svg><svg class="su"><use href="#s${c.s}"/></svg></div>`;
+// The cards are pictures laid out by tools/cardkit (to_game.py): whole standard cards for the hand, and on the Slab, where a card
+// is a thumbnail, the same card with a jumbo rank (board/). A Hollow card is a joker, the big or the little one by its id.
+const CARDS = A + 'cards/', RKEY = { 11: 'j', 12: 'q', 13: 'k', 14: 'a' };
+const cardKey = c => c.w ? (c.id % 2 ? 'joker_big' : 'joker_little') : `${SUITS[c.s].id}_${RKEY[c.r] || c.r}`;
+const cardName = c => c.w ? 'Joker: a Hollow card, wild' : `${rankName(c.r)} of ${SUITS[c.s].name}`;
+const cardHTML = (c, cls = '', board = false, style = '') =>
+  `<div class="card ${c.w ? 'w' : 's' + c.s} ${board ? 'bd' : ''} ${cls}" data-id="${c.id}" role="img" aria-label="${cardName(c)}" style="background-image:url(${CARDS}${board ? 'board/' : ''}${cardKey(c)}.webp);${style}"></div>`;
+const BACK = '<div class="card back" role="img" aria-label="a card, face down"></div>';
+function preloadCards() {
+  for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) for (const b of [0, 1]) new Image().src = `${CARDS}${b ? 'board/' : ''}${cardKey({ s, r })}.webp`;
+  for (const k of ['joker_big', 'joker_little', 'board/joker_big', 'board/joker_little', 'back']) new Image().src = `${CARDS}${k}.webp`;
+}
 const bar = (hp, max, cls = '') => `<div class="bar ${cls}"><i class="lag" style="transform:scaleX(${hp / max})"></i><i class="fill" style="transform:scaleX(${hp / max})"></i><b>${hp} / ${max}</b></div>`;
 function setBar(el, hp, max) { if (!el) return; const f = `scaleX(${Math.max(0, hp / max)})`; $('.lag', el).style.transform = f; $('.fill', el).style.transform = f; $('b', el).textContent = `${hp} / ${max}`; }
 
@@ -64,7 +73,7 @@ function modal(title, body, buttons, grand = true) {
 // ---------------------------------------------------------------------------------------------- title
 function title() {
   music('title');
-  const fan = [0, 1, -1, 2, 3].map((x, i) => `<div class="card ${x < 0 ? 'w' : 's' + x}" style="transform:rotate(${(i - 2) * 17}deg);animation-delay:${i * 70}ms">${x < 0 ? '<svg class="su"><use href="#sw"/></svg>' : `<i class="rk">A</i><svg class="sm"><use href="#s${x}"/></svg><svg class="su"><use href="#s${x}"/></svg>`}</div>`).join('');
+  const fan = [0, 1, -1, 2, 3].map((x, i) => cardHTML(x < 0 ? { id: 1, w: true } : { id: 0, r: 14, s: x }, '', false, `transform:rotate(${(i - 2) * 17}deg);animation-delay:${i * 70}ms`)).join('');
   show(`<div class="town"></div>
     <h1><img class="logo" src="${A}ui/title.webp" alt="Velscour: Aces of the Hollow"></h1>
     <p class="tag">Five cards in a line is a blow. Lay them well.</p>
@@ -96,7 +105,7 @@ function help() {
     <p><b>Open lines.</b> With two cards a turn, any line already holding <b>three</b> can be finished by whoever moves next. The studs on the Slab's rim wake for such lines, <b class="gold">amber</b> at three and <b class="bad">red</b> at four: strike them yourself, or leave them for your foe. The foe's last two cards wear a red edge.</p>
     <p>Choose a card and the stones tell you what it does: a bright stone strikes now, a dashed one strikes once a second card from your hand finishes the line.</p>
     <p>Laying cards and striking fills your <b>Resolve</b>; spend it on your calling's skill. <b>Redraw</b> throws your whole hand away for a new one and ends your turn (a Rogue plays on).</p>
-    <p>A <b>Hollow</b> card stands for whatever card serves the line best.</p>`, [{ t: 'Understood', v: 1, cls: 'primary' }]);
+    <p>A <b>Hollow</b> card, a joker, stands for whatever card serves the line best.</p>`, [{ t: 'Understood', v: 1, cls: 'primary' }]);
 }
 
 function pickClass() {
@@ -309,7 +318,7 @@ function battle(node) {
 function setCell(i, c, cls = '') {
   const el = $(`.cell[data-c="${i}"]`); if (!el) return;
   el.classList.toggle('sealed', !!(c && c.seal));
-  el.innerHTML = c && !c.seal ? cardHTML(c, cls) : '';
+  el.innerHTML = c && !c.seal ? cardHTML(c, cls, true) : '';
   gauges();
 }
 /** A stud on the Slab's rim for each line (rows at the right, columns below, diagonals at the lower corners): it wakes at three cards,
@@ -344,7 +353,7 @@ function sync(deal) {
   $('#hst').innerHTML = statuses(H); $('#fst').innerHTML = statuses(F);
   $('#pips').innerHTML = Array.from({ length: BT.RES_MAX }, (_, i) => `<i class="${i < H.res ? 'on' : ''} ${i < k.cost ? 'need' : ''} ${i === k.cost - 1 ? 'cost' : ''}"></i>`).join('');
   const see = H.perks.seer, fh = $('#fhand'); fh.classList.toggle('see', !!see);
-  fh.innerHTML = F.hand.map(c => see ? cardHTML(c) : '<div class="card back"></div>').join('');
+  fh.innerHTML = F.hand.map(c => see ? cardHTML(c, '', true) : BACK).join('');
   const hand = $('#hand'), had = new Set($$('.card', hand).map(e => e.dataset.id));
   hand.className = `hand n${H.hand.length} ${mine ? '' : 'off'}`;
   hand.innerHTML = H.hand.map(c => cardHTML(c, (c.id === G.sel ? 'sel ' : '') + (deal || !had.has(String(c.id)) ? 'new' : ''))).join('');
@@ -591,7 +600,7 @@ function ending(won) {
 
 // ---------------------------------------------------------------------------------------------- start
 (async () => {
-  load(); setMute(G.meta.mute);
+  load(); setMute(G.meta.mute); setTimeout(preloadCards, 400);
   const q = new URLSearchParams(location.search);
   G.fast = q.has('fast');
   try { setBestiary(await (await fetch(A + 'bestiary.json')).json()); }

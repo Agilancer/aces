@@ -10,6 +10,7 @@ node tools/check.mjs [runs=40] [-v]       # the hand reader, then whole runs on 
 python3 tools/gather.py /path/to/hollowbound   # assets/ from a Hollowbound checkout: only what data.js and audio.js name; also src/foley.js
 python3 tools/import.py /path/to/velscour      # the pedlar and the chests (assets/props) from a Velscour checkout
 python3 tools/cardkit/make_kit.py              # dist/aces-card-art-kit.zip: the card-art kit handed to an outside painter
+python3 tools/cardkit/to_game.py [return.zip]  # assets/cards/ from the kit's painted parts (placeholders for any not painted)
 ```
 `window.ACES = { G, BT, RUN }` is the debug hook. Save: one localStorage entry, `aces_of_the_hollow_v1`.
 
@@ -33,11 +34,12 @@ three charms.
 - Pictures: weapons are held-gear icons (`HELD` in data.js), charms goods and gems (`GOODS`), skills a cell of
   `assets/ui/skills/<class>_skills.png` (`icon: [col, row]`). A new creature pool, class, held set, good, texture or track named
   in data.js / audio.js needs `gather.py` run again.
-- `tools/cardkit/`: the card-art kit (not in the game yet). `content.py` is the style and every part's prompt; `kit/` is the
-  kit itself: `cardkit.py` lays painted parts (a pip per suit, ace emblems, twelve double-ended court figures, the blank
-  face, two jokers, the back) out as a standard deck, corner indices and pip patterns by script, geometry in `layout.json`.
-  Suits map Blades ♠, Embers ♥, Tides ♦, Graves ♣; a joker is the game's Hollow card. Art comes back as
-  `aces-card-art-return.zip` (`parts/` named as in `parts.json`): put those parts in a copy of `kit/` and run
-  `python3 cardkit.py build --width=N --out=DIR`.
+- Cards are pictures, `assets/cards/<id>.webp` (`blades_a`, `tides_10`, `graves_k`, `joker_big`, `back`: whole standard cards
+  for the hand and title) and `assets/cards/board/<id>.webp` (the Slab's thumbnails: the same card with a jumbo rank); `cardHTML`
+  in main.js picks them, a Hollow card being a joker. They come from `tools/cardkit/`: `content.py` is the art style and every
+  part's prompt; `kit/` is the kit handed to the painter, whose `cardkit.py` lays painted parts (a pip per suit, ace emblems,
+  twelve double-ended court figures, the blank face, two jokers, the back) out as a standard deck, corner indices and pip
+  patterns by script, geometry in `layout.json`. Suits map Blades ♠, Embers ♥, Tides ♦, Graves ♣. The painted parts come back
+  as `aces-card-art-return.zip`: `to_game.py <zip>` lays them out into assets/cards (until then, placeholders).
 - After changing numbers: `node tools/check.mjs` (the auto-player reads the Slab perfectly, never uses the targeted
   skills and never redraws, so it undersells the Rogue; it should win most runs, not all).

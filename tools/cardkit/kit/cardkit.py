@@ -8,6 +8,7 @@
   python3 cardkit.py check                 look over parts/ and overrides/ for wrong names, sizes and backgrounds
   python3 cardkit.py pack [--lossless]     check, build, and zip what Claude needs into aces-card-art-return.zip
   python3 cardkit.py templates             redraw templates/ (they ship drawn already)
+  python3 cardkit.py export DIR            the game's cards as WebP: DIR/<id>.webp whole, DIR/board/<id>.webp as on the Slab
 
 The painter paints parts (one pip per suit, four ace emblems, twelve court figures, the blank card face, two jokers and
 the back); this script lays them out as standard playing cards: rank and suit in two corners, the pips in their standard
@@ -110,6 +111,14 @@ def cover(im, w, h, ax=.5, ay=.5):
 def contain(im, w, h):
     k = min(w / im.width, h / im.height)
     return im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), LANCZOS)
+
+
+def padded(mask, f):
+    """A mask with room around it (f of its width on every side), so a blur of it is not cut off square."""
+    p = round(mask.width * f)
+    out = Image.new('L', (mask.width + 2 * p, mask.height + 2 * p), 0)
+    out.paste(mask, (p, p))
+    return out
 
 
 def trim(im):
@@ -325,9 +334,9 @@ def load_part(pid, folder='parts', key=False):
 
 # ----------------------------------------------------------------------------------------------------- the deck
 class Deck:
-    def __init__(self, width=None):
+    def __init__(self, width=None, height=None):
         self.W = int(width or L['card']['width'])
-        self.H = round(self.W * L['card']['height'] / L['card']['width'])
+        self.H = int(height or round(self.W * L['card']['height'] / L['card']['width']))
         self.placeholders = set()
 
     def X(self, f):
@@ -438,7 +447,6 @@ class Deck:
         name = {'j': 'Knave', 'q': 'Queen', 'k': 'King'}[rk]
         label(im, f'{name} of', h * .075, (w / 2, h * .74), col)
         label(im, S['name'], h * .1, (w / 2, h * .85), col)
-        label(im, f'court_{suit}_{rk}', h * .045, (w / 2, h * .95), col[:3] + (170,))
         return im
 
     def court(self, card, suit, rk):
@@ -486,13 +494,8 @@ class Deck:
             card = cover(art, self.W, self.H)
         else:
             self.placeholders.add(which)
-            card = self.dark() if big else self.dark('#24212b', '#121016', '#7d7a86')
-            m = glyph('hollow', round(self.X(.42)))
-            glow = solid(m, (200, 170, 255, 255)).filter(ImageFilter.GaussianBlur(self.X(.03)))
-            put(card, glow, (self.W - m.width) / 2, (self.H - m.height) / 2)
-            put(card, solid(m, rgb('#d9c7ff') if big else rgb('#cfc8dc')), (self.W - m.width) / 2, (self.H - m.height) / 2)
+            card = self.joker_ground(big)
             label(card, 'the Hollow Jester', self.X(.05), (self.W / 2, self.H * .7), rgb('#cdbfe9'))
-            label(card, which, self.X(.035), (self.W / 2, self.H * .75), rgb('#9d90b8'))
         # JOKER down the corners, as on a standard deck's jokers, with the Hollow sigil under it
         col = rgb(J['big_color'] if big else J['little_color'])
         cw = round(self.X(L['index']['column']))
@@ -510,6 +513,15 @@ class Deck:
         shadow = solid(st.getchannel('A').filter(ImageFilter.GaussianBlur(self.X(.006))), (0, 0, 0, 200))
         for im in (shadow, st):
             self.corners(card, im)
+        return card
+
+    def joker_ground(self, big):
+        """The placeholder joker: a dark card with the Hollow sigil glowing in the middle."""
+        card = self.dark() if big else self.dark('#24212b', '#121016', '#7d7a86')
+        m = glyph('hollow', round(min(self.X(.42), self.Y(.3))))
+        glow = solid(padded(m, .4), (200, 170, 255, 255)).filter(ImageFilter.GaussianBlur(self.X(.03)))
+        put(card, glow, (self.W - glow.width) / 2, (self.H - glow.height) / 2)
+        put(card, solid(m, rgb('#d9c7ff') if big else rgb('#cfc8dc')), (self.W - m.width) / 2, (self.H - m.height) / 2)
         return card
 
     def back(self, pid='back'):
@@ -530,7 +542,6 @@ class Deck:
             d.ellipse([self.W / 2 - r, self.H / 2 - r, self.W / 2 + r, self.H / 2 + r], fill=rgb('#17131a'), outline=rgb('#b8892f'), width=max(1, round(self.X(.006))))
             m = glyph('hollow', round(r * 1.2))
             put(card, solid(m, rgb('#c9a24a')), (self.W - m.width) / 2, (self.H - m.height) / 2)
-            label(card, 'back', self.X(.035), (self.W / 2, self.H * .7), rgb('#8a6d33'))
         else:
             card = cover(art, self.W, self.H)
         if L['back']['force_symmetry']:
@@ -564,6 +575,60 @@ class Deck:
         suit, rk = cid.split('_')
         return self.finish(self.suited(suit, rk, dict((r[0], r[1]) for r in RANKS)[rk]))
 
+    def board(self, cid):
+        """The same card as the game shows it on the Slab, where it is about 55 px wide: the face, a jumbo rank, the game's
+        sigil, and one big pip (the ace's emblem on an ace, the figure's head on a court card). Build with a Deck whose
+        width and height are the Slab card's."""
+        B, W, H = {**BOARD, **L.get('board', {})}, self.W, self.H
+        if cid in JOKERS:
+            art = load_part(cid)
+            if art is None:
+                self.placeholders.add(cid)
+                return self.finish(self.joker_ground(cid == 'joker_big'))
+            card = cover(art, W, H, .5, .45)
+            m = glyph('hollow', round(W * B['sigil']))
+            sh = padded(m, .3)
+            put(card, solid(sh.filter(ImageFilter.GaussianBlur(W * .02)), (0, 0, 0, 230)), W * B['left'] - (sh.width - m.width) / 2, H * B['top'] - (sh.height - m.height) / 2)
+            put(card, solid(m, rgb('#d9c7ff')), W * B['left'], H * B['top'])
+            return self.finish(card)
+        suit, rk = cid.split('_')
+        S = SUIT[suit]; col = rgb(S['color'])
+        art = load_part(f'face_frame_{suit}') or load_part('face_frame')
+        card = art.resize((W, H), LANCZOS) if art is not None else self.paper()
+        bw, bh = round(W * B['pip']), round(W * B['pip'] * 1.15)
+        court = load_part(f'court_{suit}_{rk}') if rk in 'jqk' else None
+        if rk == 'a':
+            a = load_part(f'ace_{suit}', key=True)
+            if a is not None:
+                big = contain(a, round(bw * 1.12), round(bh * 1.12))
+            else:
+                big = solid(glyph(S['symbol'], bw, bh), col)
+                e = solid(glyph(S['emblem'], round(big.width * .34)), rgb('#f1e6c8'))
+                fx, fy = HEART_OF[S['symbol']]
+                put(big, e, big.width * fx - e.width / 2, big.height * fy - e.height / 2)
+        elif court is not None:
+            fw, fh = round(W * B['pip'] * 1.05), round(H * B['pip'] * 1.05)
+            big = cover(court, fw, fh, .5, .15)
+            d = ImageDraw.Draw(big)
+            d.rectangle([0, 0, fw - 1, fh - 1], outline=col, width=max(2, round(W * .02)))
+        else:
+            big = self.pip(suit, bw, bh)
+        put(card, big, W * (1 - B['right']) - big.width, H * (1 - B['bottom']) - big.height)
+        rank, _ = text_mask(dict((r[0], r[1]) for r in RANKS)[rk], H * B['rank_cap'], 'black', -.07 if rk == '10' else 0)
+        if rank.width > W * B['rank_w']:
+            rank = rank.resize((round(W * B['rank_w']), rank.height), LANCZOS)
+        put(card, solid(rank, col), W * B['left'], H * B['top'])
+        sg = solid(glyph(S['emblem'], round(W * B['sigil'])), col[:3] + (225,))
+        put(card, sg, W * (1 - B['right']) - sg.width, H * B['top'] + H * .01)
+        if court is not None:
+            pip = self.pip(suit, round(W * B['sigil']), style='flat')
+            put(card, pip, W * B['left'] + (rank.width - pip.width) / 2, H * B['top'] + rank.height + H * .03)
+        return self.finish(card)
+
+
+BOARD = {'width': 11.6, 'height': 13, 'rank_cap': .22, 'rank_w': .46, 'left': .07, 'top': .06, 'sigil': .2, 'pip': .5,
+         'right': .06, 'bottom': .06}
+
 
 # ----------------------------------------------------------------------------------------------------- commands
 def all_ids():
@@ -588,6 +653,31 @@ def build(args=()):
     if ph:
         print(f'{len(ph)} parts still placeholders: ' + ', '.join(ph))
     return made, D
+
+
+def export(args):
+    """The game's cards: DIR/<id>.webp (whole cards, for the hand) and DIR/board/<id>.webp (as shown on the Slab).
+    python3 cardkit.py export DIR [--width=280] [--board=180]"""
+    if not args or args[0].startswith('--'):
+        sys.exit('usage: python3 cardkit.py export DIR [--width=280] [--board=180]')
+    if not _has_webp():
+        sys.exit('this Pillow cannot write WebP')
+    out = Path(args[0]); (out / 'board').mkdir(parents=True, exist_ok=True)
+    opt = lambda k, d: next((int(a.split('=')[1]) for a in args if a.startswith(f'--{k}=')), d)
+    B = {**BOARD, **L.get('board', {})}
+    full, bw = Deck(opt('width', 280) * 2), opt('board', 180)
+    bd = Deck(bw * 2, round(bw * 2 * B['height'] / B['width']))
+    n = 0
+    for cid in all_ids():
+        im = full.card(cid)
+        if im is None:
+            continue
+        im.resize((im.width // 2, im.height // 2), LANCZOS).save(out / f'{cid}.webp', quality=88, method=6); n += 1
+        if cid in CARD_IDS:
+            im = bd.board(cid)
+            im.resize((im.width // 2, im.height // 2), LANCZOS).save(out / 'board' / f'{cid}.webp', quality=88, method=6); n += 1
+    ph = sorted(full.placeholders | bd.placeholders)
+    print(f'exported {n} images into {out}' + (f'; {len(ph)} parts are placeholders' if ph else ''))
 
 
 def previews(made, D):
@@ -964,7 +1054,8 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help', 'help'):
         print(__doc__); return
     cmd, args = sys.argv[1], sys.argv[2:]
-    fn = {'status': status, 'prompt': prompt, 'add': add, 'build': build, 'check': lambda a: check(), 'pack': pack, 'templates': templates}.get(cmd)
+    fn = {'status': status, 'prompt': prompt, 'add': add, 'build': build, 'check': lambda a: check(), 'pack': pack, 'templates': templates,
+          'export': export}.get(cmd)
     if not fn:
         sys.exit(f'unknown command {cmd!r}\n' + __doc__)
     fn(args)
