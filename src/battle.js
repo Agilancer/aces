@@ -297,6 +297,11 @@ export function autoTurn(B, opts = {}) {
     const k = SKILLS[S.skill];
     if (S.potions > 0 && S.hp < S.max * 0.4) ev.push(...usePotion(B));
     if (k && !k.target && canSkill(B) && (S.skill !== 'heal' || S.hp < S.max * 0.6) && (S.skill !== 'mark' || !S.st.mark)) ev.push(...useSkill(B));
+    if (S.perks.sleight && canRedraw(B)) {                    // a quick hand with nothing to strike and no pair to build on deals again
+      const open = LINES.some(l => !l.some(i => B.board[i] && B.board[i].seal) && l.filter(i => isCard(B.board[i])).length >= 3);
+      const rs = S.hand.filter(c => !c.w).map(c => c.r);
+      if (!open && !S.hand.some(c => c.w) && rs.every((r, i) => rs.indexOf(r) === i)) ev.push(...redraw(B));
+    }
   }
   let guard = 8;
   while (B.over < 0 && B.turn === w && B.left > 0 && guard-- > 0) {

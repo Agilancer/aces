@@ -41,5 +41,5 @@ three charms.
   twelve double-ended court figures, the blank face, two jokers, the back) out as a standard deck, corner indices and pip
   patterns by script, geometry in `layout.json`. Suits map Blades ♠, Embers ♥, Tides ♦, Graves ♣. The painted parts come back
   as `aces-card-art-return.zip`: `to_game.py <zip>` lays them out into assets/cards (until then, placeholders).
-- After changing numbers: `node tools/check.mjs` (the auto-player reads the Slab perfectly, never uses the targeted
-  skills and never redraws, so it undersells the Rogue; it should win most runs, not all).
+- After changing numbers: `node tools/check.mjs` (the auto-player reads the Slab perfectly and never uses the targeted
+  skills, so it undersells the Rogue, whose Palm is half its kit; it should win most runs, not all).
