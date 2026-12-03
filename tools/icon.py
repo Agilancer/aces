@@ -9,9 +9,9 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 UI = Path(__file__).resolve().parents[1] / 'assets/ui'
 title = Image.open(UI / 'title.webp').convert('RGBA')
 
-# The A of ACES, in the title's pixels: the cut runs down the gap between the A and the C, then turns the baseline swash
-# (which runs on under the whole word) into a pointed foot. The left tail is kept whole.
-CUT = [(0, 50), (187, 50), (188, 120), (188, 186), (196, 250), (212, 278), (238, 290), (212, 306), (196, 318), (196, 420), (0, 420)]
+# The A of ACES, in the title's pixels: the cut runs down the gap between the A and the C, then runs on down the right leg's
+# outer edge and back along under the baseline swash, so the leg ends in a pointed foot. The left tail is kept whole.
+CUT = [(0, 50), (187, 50), (186, 120), (187, 186), (188, 212), (200, 242), (252, 310), (180, 302), (176, 420), (0, 420)]
 SPADE_X = 141.7  # the spade's upright, in the title's pixels: the A is centred on it, not on its long left tail
 
 def the_a():
