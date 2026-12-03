@@ -66,8 +66,7 @@ function title() {
   music('title');
   const fan = [0, 1, -1, 2, 3].map((x, i) => `<div class="card ${x < 0 ? 'w' : 's' + x}" style="transform:rotate(${(i - 2) * 17}deg);animation-delay:${i * 70}ms">${x < 0 ? '<svg class="su"><use href="#sw"/></svg>' : `<i class="rk">A</i><svg class="sm"><use href="#s${x}"/></svg><svg class="su"><use href="#s${x}"/></svg>`}</div>`).join('');
   show(`<div class="town"></div>
-    <img class="logo" src="${A}ui/logo.webp" alt="Velscour">
-    <h1><b>ACES</b><span>of the Hollow</span></h1>
+    <h1><img class="logo" src="${A}ui/title.webp" alt="Velscour: Aces of the Hollow"></h1>
     <p class="tag">Five cards in a line is a blow. Lay them well.</p>
     <div class="fan">${fan}</div>
     <div class="menu">
