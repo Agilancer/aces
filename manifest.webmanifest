@@ -1,0 +1,15 @@
+{
+  "name": "Aces of the Hollow",
+  "short_name": "Aces",
+  "description": "A card duel on a slab of twenty-five stones: lay poker hands, strike with them, walk the road to Castle Velscour.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0a0810",
+  "theme_color": "#0a0810",
+  "icons": [
+    { "src": "assets/ui/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/ui/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
