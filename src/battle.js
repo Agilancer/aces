@@ -143,7 +143,7 @@ function foeSkill(B, w, id, ev) {
   const S = B.sides[w], D = B.sides[1 - w];
   const e = { t: 'fskill', w, id }; ev.push(e);
   if (id === 'howl') S.st.mark = 1;
-  else if (id === 'bulwark') { S.st.guard += Math.round(S.atk * 2.5); e.n = S.st.guard; }
+  else if (id === 'bulwark') { S.st.guard = Math.max(S.st.guard, Math.round(S.atk * 2.5)); e.n = S.st.guard; }
   else if (id === 'venom') { const d = Math.max(1, Math.ceil(S.atk * 0.4)); D.st.burn = { d: Math.max(d, D.st.burn ? D.st.burn.d : 0), t: 3 }; ev.push({ t: 'status', w: 1 - w, s: 'burn' }); }
   else if (id === 'frost') { D.st.chill = Math.max(D.st.chill, S.perks.deepFrost ? 2 : 1); ev.push({ t: 'status', w: 1 - w, s: 'chill' }); }
   else if (id === 'stack') S.hand.push(hollow());

@@ -112,7 +112,7 @@ h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.05em}
 .chip.sk.soon{color:#fff;border-color:#ff6a4a;background:rgba(170,30,16,.75);animation:glow 1s infinite}.chip.sk.soon i{color:#ffd9cf}
 .stt.guard{color:#d9e4f0;border-color:#6f8296;background:rgba(40,54,70,.6)}
 .banner.fsk h2{font-size:2.4rem}.banner.fsk p{font:500 1.3rem/1.25 var(--body);letter-spacing:0;color:#f0d0c4;padding:0 3rem}
-.tip.note{top:auto;bottom:21rem}
+.tip.top{bottom:auto;top:calc(var(--st) + 4rem)}
 .stt{display:inline-flex;align-items:center;gap:.25rem;font-size:1.15rem;font-weight:700;padding:0 .5rem;height:1.9rem;border:1px solid}
 .stt.burn{color:#ffb05a;border-color:#a8551a;background:rgba(120,40,0,.5)}
 .stt.chill{color:var(--ice);border-color:#2b6f93;background:rgba(10,50,80,.5)}
@@ -127,14 +127,6 @@ h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.05em}
 .cell.rim{background:rgba(0,0,0,.13);box-shadow:inset 0 0 0 .22em rgba(225,245,200,.13),inset 0 .5em 1.4em rgba(0,0,0,.3)}
 .cell .card{font-size:1.27em;width:11.6em;height:13em;border-radius:.56em}
 .cell.can{box-shadow:inset 0 0 0 .3em rgba(255,226,140,.6),inset 0 0 1.8em rgba(255,220,120,.22)}
-.cell.hit{box-shadow:inset 0 0 0 .4em #ffcf6a,inset 0 0 2.4em rgba(255,190,80,.6);animation:pulse 1s infinite}
-.cell.dud{box-shadow:inset 0 0 0 .3em #c9c4b4,inset 0 0 1.6em rgba(200,200,200,.25)}
-@keyframes pulse{50%{box-shadow:inset 0 0 0 .4em #fff0b8,inset 0 0 3.2em rgba(255,200,90,.85)}}
-.cell .hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--head);font-weight:900;line-height:1.05;text-align:center;color:#ffe3a0;text-shadow:0 .1em .2em #000,0 0 .6em #000;pointer-events:none}
-.cell .hint b{font-size:5.4em}.cell .hint i{font-style:normal;font-size:2.3em;letter-spacing:.02em;color:#f0d9a8}
-.cell.dud .hint{color:#aaa397}
-.cell .hint.two{opacity:.8}.cell .hint.two b{font-size:4.2em;color:#e9c77a}.cell .hint.two i{font-size:2em;color:#c9b48a}
-.cell.set{box-shadow:inset 0 0 0 .3em rgba(255,226,140,.6),inset 0 0 1.8em rgba(255,220,120,.22);outline:.35em dashed rgba(255,226,140,.85);outline-offset:-1.4em}
 .cell .card.in{animation:drop .22s cubic-bezier(.2,.8,.3,1.3)}
 @keyframes drop{from{transform:scale(1.6) rotate(-7deg);opacity:0}}
 .cell .card.lit{animation:lit .5s ease-out forwards;z-index:2}
@@ -308,8 +300,9 @@ p.won{text-align:center;margin:0}.won .stars{font-size:3rem;gap:.4rem}
 .suitrow .sd{flex:none;display:flex;align-items:center;justify-content:center;width:3.2rem;height:3.2rem;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f6ecd2,#cdb98a);box-shadow:0 0 0 1px #2a2114,0 .2rem .4rem #000}
 .suitrow .sd svg{width:2.2rem;height:2.2rem}
 .pick .sheet .play{font-style:italic;color:var(--parch);margin:.2rem 0 .6rem}
-/* a word to a new traveller (main.js coach): parchment, like the cards, since it is handed to you */
-.tip{position:absolute;z-index:12;left:1.2rem;right:1.2rem;top:calc(var(--st) + 4rem);padding:.7rem 1.1rem .8rem;font-size:1.32rem;line-height:1.3;color:#2a2114;
+/* a word to a new traveller (main.js coach): parchment, like the cards, since it is handed to you. It lies over your own bar,
+   clear of the Slab, your hand and the foe it speaks of (the one about your skill, which sits there, goes to the top) */
+.tip{position:absolute;z-index:12;left:1.2rem;right:1.2rem;bottom:calc(var(--sb) + 17.6rem);padding:.7rem 1.1rem .8rem;font-size:1.32rem;line-height:1.3;color:#2a2114;
   background:linear-gradient(160deg,#f6ecd2,#e3d3ad 60%,#d6c497);border:.14rem solid #2a2114;border-radius:.6rem;box-shadow:inset 0 0 0 .25rem #f9f1dc,inset 0 0 0 .36rem rgba(90,70,35,.45),0 .8rem 2rem rgba(0,0,0,.75);
   animation:tipin .35s cubic-bezier(.2,.9,.3,1.2);cursor:pointer}
 .tip b{display:block;font:700 1.15rem var(--head);letter-spacing:.12em;text-transform:uppercase;color:#8a3a12;margin-bottom:.2rem}
