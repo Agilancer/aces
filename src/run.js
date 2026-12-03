@@ -1,15 +1,15 @@
 // ACES OF THE HOLLOW — a run down the road: the hero, the map, the foes, spoils, shops. Pure (no DOM).
 import { rng } from './cards.js';
-import { CLASSES, ITEMS, ITEM, CHAPTERS, ROWS, TRAITS, price, pickCreature, artOf } from './data.js';
+import { CLASSES, ITEMS, ITEM, CHAPTERS, ROAD, TRAITS, STYLES, price, pickCreature, artOf } from './data.js';
 export { price };
 
-export const stage = run => run.chapter * ROWS.length + run.row + 1;
+export const stage = run => run.chapter * ROAD.length + run.row + 1;
 const EL = { fire: 1, cold: 2, shadow: 3, blood: 3, poison: 3, holy: 0, light: 0, arcane: 2 };
 
 export function newRun(cls, name, seed = (Math.random() * 2 ** 31) | 0, asc = 0) {
   const c = CLASSES[cls];
-  const run = { v: 1, cls, name: name || c.name, seed, n: 0, asc, lvl: 1, xp: 0, hp: c.hp, gold: 30, potions: 1, weapon: null, armour: null, charms: [], whet: 0,
-    chapter: 0, row: -1, map: null, stats: { kills: 0, lines: 0, best: 0, bestName: '', dmg: 0 }, done: false, dead: false };
+  const run = { v: 2, cls, name: name || c.name, seed, n: 0, asc, lvl: 1, xp: 0, hp: c.hp, gold: 30, potions: 1, weapon: null, armour: null, charms: [], whet: 0, grit: 0,
+    chapter: 0, row: -1, map: null, stats: { kills: 0, lines: 0, best: 0, bestName: '', dmg: 0, falls: 0, stars: 0 }, done: false, dead: false };
   run.hp = totals(run).max;
   genChapter(run);
   return run;
@@ -23,66 +23,83 @@ export function totals(run) {
   add(c.perks);
   for (const id of [run.weapon, run.armour, ...run.charms]) if (id && ITEM[id]) add(ITEM[id].perks);
   const lvl = run.lvl - 1;
-  return { max: c.hp + lvl * 6 + (P.hp || 0), atk: c.atk + Math.floor(lvl / 2) + (P.atk || 0) + run.whet, armor: P.armor || 0, handSize: 4 + (P.handSize || 0), perks: P };
+  return { max: c.hp + lvl * 6 + (P.hp || 0) + (run.grit || 0) * GRIT, atk: c.atk + Math.floor(lvl / 2) + (P.atk || 0) + run.whet, armor: P.armor || 0, handSize: 4 + (P.handSize || 0), perks: P };
 }
 export function heroSide(run) {
   const t = totals(run);
-  return { name: run.name, hp: run.hp, max: t.max, atk: t.atk, armor: t.armor, handSize: t.handSize, plays: 2, res: t.perks.res || 0, perks: t.perks, skill: CLASSES[run.cls].skill, potions: run.potions, cunning: 1 };
+  return { name: run.name, hp: t.max, max: t.max, atk: t.atk, armor: t.armor, handSize: t.handSize, res: t.perks.res || 0, perks: t.perks, skill: CLASSES[run.cls].skill, potions: run.potions, cunning: 1 };
 }
 
-function mkFoe(run, kind, r, row, avoid) {
-  const ch = CHAPTERS[run.chapter], L = run.chapter * ROWS.length + row, hard = 1 + run.asc * 0.2;
+function mkFoe(run, kind, r, row, avoid, last) {
+  const ch = CHAPTERS[run.chapter], L = run.chapter * ROAD.length + row, hard = 1 + run.asc * 0.2;
   const pools = kind === 'boss' ? ch.boss : kind === 'elite' ? ch.elite : ch.mobs;
   const idx = pickCreature(pools.filter(p => typeof p !== 'string'), r, avoid), art = artOf(idx);
-  let hp = (5 + 0.3 * L) * 6.8, atk = 5 + L * 0.25, cunning = Math.min(0.9, 0.5 + run.chapter * 0.1);
+  let hp = FOE.hp0 + FOE.hp1 * L, atk = FOE.atk0 + FOE.atk1 * L, cunning = Math.min(0.9, 0.45 + run.chapter * 0.12);
   const traits = [], perks = { rune: {} }; let armor = 0, handSize = 4;
+  // its style: the land's lord has its own; others take one of the land's, never the same as the foe before, the simpler ones first
+  const list = kind === 'boss' ? [ch.styles.boss] : kind === 'elite' ? ch.styles.elite : ch.styles.mobs.slice(0, row < 2 ? 2 : 9);
+  const ok = list.filter(s => s !== last), style = r.pick(ok.length ? ok : list), st = STYLES[style];
+  Object.assign(perks, st.perks || {});
   const pool = ['armoured', 'cunning', 'regen', 'furious', 'thorned', 'quick'];
   if (EL[art.el] != null) pool.push('att' + EL[art.el], 'att' + EL[art.el]);
   r.shuffle(pool);
-  let n = kind === 'boss' ? 2 : kind === 'elite' ? 2 : (r() < 0.25 + run.chapter * 0.15 ? 1 : 0);
-  if (kind === 'boss') { hp *= 2.3; atk *= 1.1; cunning = 1; traits.push('seals'); perks.seals = 2; }
-  if (kind === 'elite') { hp *= 1.5; atk *= 1.1; cunning = 0.85; }
+  let n = kind === 'boss' ? 1 : kind === 'elite' ? 1 : (r() < run.chapter * 0.2 ? 1 : 0);
+  if (kind === 'boss') { hp *= FOE.boss; atk *= 0.85; cunning = 1; }
+  if (kind === 'elite') { hp *= FOE.elite; atk *= 0.95; cunning = Math.max(cunning, 0.85); }
   for (const t of pool) {
     if (n <= 0) break; if (traits.includes(t)) continue;
     traits.push(t); n--;
-    if (t === 'armoured') armor = 1 + Math.floor(L / 12);
+    if (t === 'armoured') armor = 1 + Math.floor(L / 14);
     else if (t === 'cunning') { handSize = 5; cunning = 1; }
-    else if (t === 'regen') perks.regen = 1 + Math.floor(L / 8);
+    else if (t === 'regen') perks.regen = 1 + Math.floor(L / 10);
     else if (t === 'furious') perks.furious = 1;
-    else if (t === 'thorned') perks.thorns = 1 + Math.floor(L / 10);
+    else if (t === 'thorned') perks.thorns = 1 + Math.floor(L / 12);
     else if (t === 'quick') perks.quick = 1;
     else if (t.startsWith('att')) perks.rune[+t[3]] = 1;
   }
   hp = Math.round(hp * hard); atk = Math.max(2, Math.round(atk * hard));
-  return { idx, kind, name: art.name, hp, max: hp, atk, armor, handSize, plays: 2, cunning, traits, perks, L };
+  return { idx, kind, name: art.name, hp, max: hp, atk, armor, handSize, cunning, traits, perks, L, style, ai: st.ai, skills: st.skills, every: st.every };
 }
+/** How foes grow down the road: life and Attack at the first stop and what each stop adds; what a champion and a lord multiply life by. */
+export const FOE = { hp0: 70, hp1: 6.5, atk0: 3.5, atk1: 0.2, elite: 1.3, boss: 1.6 };
 
 export function genChapter(run) {
-  const r = R(run), used = [];
-  run.map = ROWS.map((types, row) => r.shuffle(types.slice()).map(type => {
+  const r = R(run), used = []; let last = null;
+  run.map = ROAD.map((type, row) => {
     const node = { type };
-    if (type === 'fight' || type === 'elite' || type === 'boss') { node.foe = mkFoe(run, type, r, row, used); used.push(node.foe.idx); }
+    if (type === 'fight' || type === 'elite' || type === 'boss') { node.foe = mkFoe(run, type, r, row, used, last); used.push(node.foe.idx); last = node.foe.style; }
     return node;
-  }));
+  });
   run.row = -1;
 }
-export const nextNodes = run => run.map[run.row + 1] || [];
+export const nextNode = run => run.map[run.row + 1] || null;
 export const chapterOf = run => CHAPTERS[run.chapter];
 
-/** Spoils of a won fight; the hero's life is what the battle left. Returns what to show. */
+/** Spoils of a won fight. Every fight is begun whole, so the life left only counts for its stars (three for 60% or more, two for 30%). */
 export function winFight(run, node, hp, potions) {
   const f = node.foe, r = R(run), t = totals(run);
-  run.hp = Math.max(1, hp); run.potions = potions; run.stats.kills++;
+  run.hp = t.max; run.potions = potions; run.stats.kills++;
+  const stars = hp >= t.max * 0.6 ? 3 : hp >= t.max * 0.3 ? 2 : 1;
+  node.stars = stars; run.stats.stars += stars;
   const k = f.kind === 'boss' ? 3 : f.kind === 'elite' ? 2 : 1;
-  const gold = Math.round((12 + 2 * f.L + r.int(6)) * k * (1 + (t.perks.goldPct || 0)));
+  const gold = Math.round((8 + 0.5 * f.L + r.int(5) + (stars - 1) * 2) * k * (1 + (t.perks.goldPct || 0)));
   run.gold += gold; run.xp += [0, 2, 4, 6][k];
   const ups = [];
-  while (run.xp >= need(run)) { run.xp -= need(run); run.lvl++; run.hp = Math.min(totals(run).max, run.hp + 5 + Math.round(totals(run).max * 0.15)); ups.push(run.lvl); }
-  const out = { gold, ups, picks: k > 1 ? offers(run, r, 3, k === 3 ? 1 : 0) : null, potion: k > 1 && run.potions < MAX_POTIONS };
+  while (run.xp >= need(run)) { run.xp -= need(run); run.lvl++; ups.push(run.lvl); }
+  run.hp = totals(run).max;
+  const out = { gold, ups, stars, picks: k > 1 ? offers(run, r, 3, k === 3 ? 1 : 0) : null, potion: k > 1 && run.potions < MAX_POTIONS };
   if (out.potion) run.potions++;
   else if (k > 1) { out.gold += 15; run.gold += 15; out.fullBelt = true; }
   return out;
 }
+/** A lost fight is fought again: the draughts drunk are gone, and the foe keeps a bruise for each fall (6% of its life, to 30%). */
+export function fallFight(run, node, potions) {
+  const f = node.foe;
+  run.potions = potions; run.stats.falls++;
+  node.falls = (node.falls || 0) + 1; f.max0 ||= f.max;
+  f.max = f.hp = Math.round(f.max0 * Math.max(0.7, 1 - 0.06 * node.falls));
+}
+export const GRIT = 8;
 export const need = run => 4 + run.lvl;
 export const MAX_POTIONS = 3;
 const owned = run => [run.weapon, run.armour, ...run.charms];
@@ -96,29 +113,28 @@ export function offers(run, r, n, up = 0, slots = null) {
 export function shopStock(run) {
   const r = R(run);
   const gear = offers(run, r, 2, 0, ['weapon', 'armour']), ch = offers(run, r, 3, 0, ['charm']);
-  return { items: [...gear, ...ch], potion: 25 + run.chapter * 5, mend: 20 + stage(run) * 2 };
+  return { items: [...gear, ...ch], potion: 25 + run.chapter * 5 };
 }
 /** What the pedlar asks to turn out his packs for fresh wares, the n-th time at this stop. */
 export const rerollCost = n => 15 + 15 * n;
 /** Take an item (bought or given). A full charm row needs `replace` (index). Returns false if it cannot be done. */
 export function take(run, id, replace = -1) {
   const it = ITEM[id]; if (!it) return false;
-  const before = totals(run).max;
-  if (it.slot === 'charm') {
+    if (it.slot === 'charm') {
     if (run.charms.length < 3) run.charms.push(id); else if (replace >= 0 && replace < 3) run.charms[replace] = id; else return false;
   } else run[it.slot] = id;
-  const after = totals(run).max; run.hp = Math.max(1, Math.min(after, run.hp + Math.max(0, after - before)));
+  run.hp = totals(run).max;
   return true;
 }
-export function rest(run) { const t = totals(run); const n = Math.min(t.max - run.hp, Math.round(t.max * 0.4)); run.hp += n; return n; }
+export function toughen(run) { run.grit = (run.grit || 0) + 1; run.hp = totals(run).max; }
 export function hone(run) { run.whet++; }
 /** The stop in hand is finished: move on. 'next' | 'chapter' | 'won'. */
 export function advance(run) {
   run.row++; run.pending = null;
-  if (run.row >= ROWS.length - 1) {
+  if (run.row >= ROAD.length - 1) {
     if (run.chapter >= CHAPTERS.length - 1) { run.done = true; return 'won'; }
-    run.chapter++; genChapter(run); const t = totals(run); run.hp = Math.min(t.max, run.hp + Math.round(t.max * 0.25)); return 'chapter';
+    run.chapter++; genChapter(run); return 'chapter';
   }
   return 'next';
 }
-export { CLASSES, ITEM, CHAPTERS, TRAITS, artOf };
+export { CLASSES, ITEM, CHAPTERS, TRAITS, STYLES, ROAD, artOf };

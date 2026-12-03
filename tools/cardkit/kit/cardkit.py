@@ -576,9 +576,9 @@ class Deck:
         return self.finish(self.suited(suit, rk, dict((r[0], r[1]) for r in RANKS)[rk]))
 
     def board(self, cid):
-        """The same card as the game shows it on the Slab, where it is about 55 px wide: the face, a jumbo rank, the game's
-        sigil, and one big pip (the ace's emblem on an ace, the figure's head on a court card). Build with a Deck whose
-        width and height are the Slab card's."""
+        """The same card as the game shows it on the Slab and in the foe's hand, where it is about 55 px wide: a plain white
+        playing card, red or black, with a jumbo rank, a small pip beside it and one big pip (a crown on a court card)
+        below. Build with a Deck whose width and height are the Slab card's."""
         B, W, H = {**BOARD, **L.get('board', {})}, self.W, self.H
         if cid in JOKERS:
             art = load_part(cid)
@@ -591,43 +591,55 @@ class Deck:
             put(card, solid(sh.filter(ImageFilter.GaussianBlur(W * .02)), (0, 0, 0, 230)), W * B['left'] - (sh.width - m.width) / 2, H * B['top'] - (sh.height - m.height) / 2)
             put(card, solid(m, rgb('#d9c7ff')), W * B['left'], H * B['top'])
             return self.finish(card)
+        # a plain playing card: white face, the rank at the upper left and a small pip at the upper right, both in the
+        # suit's ink (red or black), and one big pip in the middle below them; a court card wears a crown there instead
         suit, rk = cid.split('_')
-        S = SUIT[suit]; col = rgb(S['color'])
-        art = load_part(f'face_frame_{suit}') or load_part('face_frame')
-        card = art.resize((W, H), LANCZOS) if art is not None else self.paper()
-        bw, bh = round(W * B['pip']), round(W * B['pip'] * 1.15)
-        court = load_part(f'court_{suit}_{rk}') if rk in 'jqk' else None
-        if rk == 'a':
-            a = load_part(f'ace_{suit}', key=True)
-            if a is not None:
-                big = contain(a, round(bw * 1.12), round(bh * 1.12))
-            else:
-                big = solid(glyph(S['symbol'], bw, bh), col)
-                e = solid(glyph(S['emblem'], round(big.width * .34)), rgb('#f1e6c8'))
-                fx, fy = HEART_OF[S['symbol']]
-                put(big, e, big.width * fx - e.width / 2, big.height * fy - e.height / 2)
-        elif court is not None:
-            fw, fh = round(W * B['pip'] * 1.05), round(H * B['pip'] * 1.05)
-            big = cover(court, fw, fh, .5, .15)
-            d = ImageDraw.Draw(big)
-            d.rectangle([0, 0, fw - 1, fh - 1], outline=col, width=max(2, round(W * .02)))
-        else:
-            big = self.pip(suit, bw, bh)
-        put(card, big, W * (1 - B['right']) - big.width, H * (1 - B['bottom']) - big.height)
+        S = SUIT[suit]; col = rgb(B['ink'][suit])
+        card = Image.new('RGBA', (W, H), rgb(B['face']))
         rank, _ = text_mask(dict((r[0], r[1]) for r in RANKS)[rk], H * B['rank_cap'], 'black', -.07 if rk == '10' else 0)
         if rank.width > W * B['rank_w']:
             rank = rank.resize((round(W * B['rank_w']), rank.height), LANCZOS)
         put(card, solid(rank, col), W * B['left'], H * B['top'])
-        sg = solid(glyph(S['emblem'], round(W * B['sigil'])), col[:3] + (225,))
-        put(card, sg, W * (1 - B['right']) - sg.width, H * B['top'] + H * .01)
+        sm = solid(glyph(S['symbol'], round(W * B['sigil']), round(W * B['sigil'] * 1.1)), col)
+        put(card, sm, W * (1 - B['right']) - sm.width, H * B['top'])
+        bw = round(W * B['pip'])
+        court = load_part(f'court_{suit}_{rk}') if rk in 'jqk' else None
         if court is not None:
-            pip = self.pip(suit, round(W * B['sigil']), style='flat')
-            put(card, pip, W * B['left'] + (rank.width - pip.width) / 2, H * B['top'] + rank.height + H * .03)
+            big = cover(court, round(W * .62), round(H * .5), .5, .15)
+            ImageDraw.Draw(big).rectangle([0, 0, big.width - 1, big.height - 1], outline=col, width=max(2, round(W * .02)))
+        elif rk in 'jqk':
+            big = solid(crown(rk, round(W * B['crown'])), col)
+        else:
+            a = load_part(f'ace_{suit}', key=True) if rk == 'a' else None
+            big = contain(a, bw, round(bw * 1.15)) if a is not None else solid(glyph(S['symbol'], bw, round(bw * 1.15)), col)
+        put(card, big, (W - big.width) / 2, H * B['mid'] - big.height / 2)
         return self.finish(card)
 
 
-BOARD = {'width': 11.6, 'height': 13, 'rank_cap': .22, 'rank_w': .46, 'left': .07, 'top': .06, 'sigil': .2, 'pip': .5,
-         'right': .06, 'bottom': .06}
+def crown(rk, w):
+    """A court card's crown as a mask (mode L), w wide: five points for a king, three rounded lobes for a queen, a jack's
+    plain three-pointed circlet. Drawn large and scaled down."""
+    k = 8; Wd, Hd = 100 * k, 84 * k
+    m = Image.new('L', (Wd, Hd), 0); d = ImageDraw.Draw(m)
+    P = lambda pts: d.polygon([(x * k, y * k) for x, y in pts], fill=255)
+    dot = lambda x, y, r: d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=255)
+    if rk == 'k':
+        P([(8, 62), (2, 18), (24, 40), (36, 8), (50, 36), (64, 8), (76, 40), (98, 18), (92, 62)])
+        for x, y in ((2, 14), (36, 5), (64, 5), (98, 14)): dot(x, y, 5)
+    elif rk == 'q':
+        P([(10, 62), (4, 30), (26, 44), (50, 14), (74, 44), (96, 30), (90, 62)])
+        for x, y, r in ((4, 25, 6.5), (50, 9, 8), (96, 25, 6.5), (27, 34, 5), (73, 34, 5)): dot(x, y, r)
+    else:
+        P([(14, 62), (10, 30), (32, 46), (50, 20), (68, 46), (90, 30), (86, 62)])
+        dot(50, 15, 6)
+    d.rounded_rectangle([6 * k, 68 * k, 94 * k, 82 * k], radius=4 * k, fill=255)
+    m = m.crop(m.getbbox())
+    return m.resize((w, max(1, round(m.height * w / m.width))), LANCZOS)
+
+
+BOARD = {'width': 11.6, 'height': 13, 'rank_cap': .24, 'rank_w': .5, 'left': .07, 'top': .06, 'sigil': .21, 'pip': .5, 'crown': .64,
+         'right': .08, 'mid': .66, 'face': '#fbfaf6',
+         'ink': {'blades': '#17171c', 'embers': '#c8141c', 'tides': '#c8141c', 'graves': '#17171c'}}
 
 
 # ----------------------------------------------------------------------------------------------------- commands

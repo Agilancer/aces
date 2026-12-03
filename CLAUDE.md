@@ -6,7 +6,7 @@ Its own design, not a port of any other game: keep it so.
 ## Run / test
 ```bash
 python3 -m http.server 8200               # from the repo root; dev: /?cls=wizard&ch=2&row=6&gold=300&fast
-node tools/check.mjs [runs=40] [-v]       # the hand reader, then whole runs on auto-play per calling (how far, life lost a fight)
+node tools/check.mjs [runs=40] [-v]       # the hand reader, then whole runs on auto-play per calling (fights won by land and by foe style)
 python3 tools/gather.py /path/to/hollowbound   # assets/ from a Hollowbound checkout: only what data.js and audio.js name; also src/foley.js
 python3 tools/import.py /path/to/velscour      # the pedlar and the chests (assets/props) from a Velscour checkout
 python3 tools/cardkit/make_kit.py              # dist/aces-card-art-kit.zip: the card-art kit handed to an outside painter
@@ -16,18 +16,22 @@ python3 tools/icon.py                          # favicon, app icons and the link
 `window.ACES = { G, BT, RUN }` is the debug hook. Save: one localStorage entry, `aces_of_the_hollow_v1`.
 
 ## The game
-You and a foe share one deck and a 5 x 5 Slab, lay up to two cards a turn on any empty stone, and whoever lays the fifth card
-of a row, column or long diagonal strikes with that poker hand (Attack x the hand); the line then burns away. Three or more of a
-suit in a struck line wake its rune (Blades rend, Embers burn, Tides chill, Graves leech). A Hollow card is wild. A run is five
-chapters of eight stops (fights, a champion, camp, pedlar, shrine, the land's lord) with six callings, a weapon, an armour and
+You and a foe share one deck and a 5 x 5 Slab laid with green baize. Each round nine cards are dealt face up on its middle 3 x 3;
+cards are laid only on the sixteen stones of the rim. A turn is one strike: lay the two cards (or the one) that bring a row, column
+or long diagonal to five, and strike with that poker hand (Attack x the hand). Cards stay, so each also stands in the lines crossing
+it; when the rim is full, or both pass in a row, the Slab is swept and dealt anew. Both hands lie open. Three or more of a suit in a
+struck line wake its rune (Blades rend, Embers burn, Tides chill, Graves leech). A Hollow card is wild. The road is linear: five
+lands of twelve numbered stops on a winding map (fights, a champion, shrine, pedlar, camp, the land's lord), each foe stronger than
+the last and each with a style (`STYLES` in data.js: a plan for its wits and skills on a timer). Every fight is begun whole; a fall
+means fighting that stop again (the foe keeps a bruise), and a win earns one to three stars. Six callings, a weapon, an armour and
 three charms.
 
 ## Layout
 - `src/cards.js` deck and `evalLine`; `battle.js` the rules as pure functions returning events (`place`, `endTurn`, `redraw`,
-  `useSkill`, `peek`; `think` / `autoTurn` are the foe's wits and the headless player); `data.js` callings, items, traits,
-  chapters (creatures by `[group, sheet]` of `assets/bestiary.json`); `run.js` the road, foes' numbers (`mkFoe`), spoils, shops;
-  `main.js` every screen (the Slab is moved by the battle's events as they play; `gauges` lights the rim stud of a line at three
-  and four cards, `hints` / `pair` show what a chosen card strikes now or with a second card); `audio.js` + `foley.js` (Hollowbound's
+  `useSkill`, `peek`, `moves`; `FOE_SKILLS`; `think` / `autoTurn` are the foe's wits, bent by its style's `ai`, and the headless player); `data.js` callings, items, traits,
+  chapters (creatures by `[group, sheet]` of `assets/bestiary.json`); `run.js` the road, foes' numbers (`mkFoe`, the `FOE` curve), stars, falls, spoils, shops;
+  `main.js` every screen (the map is drawn by `mapSVG` from the land's colours; the Slab is moved by the battle's events as they
+  play; `gauges` lights the rim stud of a line wanting two cards or one, `hints` / `pair` show what a chosen card strikes now or with a second card); `audio.js` + `foley.js` (Hollowbound's
   sound models, copied by gather.py: do not edit here) and the music sets.
 - `css/aces.css`: 1rem is a 39th of the play column (`fit` in main.js), so sizes are tenths of a 390-wide phone; cards are
   sized in em. The metal is Hollowbound's kit (`assets/ui/hb`): a frame is a thin lip, a button a chamfered plate, whatever
@@ -42,5 +46,6 @@ three charms.
   twelve double-ended court figures, the blank face, two jokers, the back) out as a standard deck, corner indices and pip
   patterns by script, geometry in `layout.json`. Suits map Blades ♠, Embers ♥, Tides ♦, Graves ♣. The painted parts come back
   as `aces-card-art-return.zip`: `to_game.py <zip>` lays them out into assets/cards (until then, placeholders).
-- After changing numbers: `node tools/check.mjs` (the auto-player reads the Slab perfectly and never uses the targeted
-  skills, so it undersells the Rogue, whose Palm is half its kit; it should win most runs, not all).
+- After changing numbers: `node tools/check.mjs -v` (the auto-player reads the Slab and the foe's open hand perfectly, so it
+  outplays most people). Aim: ordinary fights won nearly always in the first land and about four in five in the last, champions
+  from ~95% down to ~55%, lords from ~95% down to ~45%, and every calling finishing with a handful of falls.

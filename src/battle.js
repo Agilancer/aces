@@ -1,9 +1,11 @@
 // ACES OF THE HOLLOW — a fight on the Slab. Pure rules, no DOM: the UI and the node checks both drive this.
 //
-// The Slab is 5 x 5. Both fighters draw from one deck and lay cards on any empty stone. The moment a row,
-// a column or a long diagonal holds five cards it is read as a poker hand and struck against the other
-// fighter by whoever laid the fifth card; then those five cards burn away and the stones are free again.
-// Suits carry runes when three or more share a struck line: Blades rend, Embers burn, Tides chill, Graves leech.
+// The Slab is 5 x 5. Each round nine cards are dealt face up on its middle 3 x 3; the fighters, drawing from one deck, lay
+// cards only on the sixteen stones of the rim. A turn is one strike: lay the card or two that bring a row, a column or a
+// long diagonal to five, and that line is read as a poker hand and struck against the other fighter. Cards stay where they
+// lie, so every card laid also stands in the lines that cross it. When the rim is full (or both fighters pass in a row)
+// the Slab is swept and dealt anew. Suits carry runes when three or more share a struck line: Blades rend, Embers burn,
+// Tides chill, Graves leech. Foes have a plan (how they weigh their moves) and skills that come round every few turns.
 import { evalLine, freshDeck, hollow, HANDS } from './cards.js';
 
 export const LINES = (() => {
@@ -15,39 +17,51 @@ export const LINES = (() => {
 })();
 const LINES_OF = Array.from({ length: 25 }, (_, i) => LINES.map((l, k) => l.includes(i) ? k : -1).filter(k => k >= 0));
 export const isDiag = k => k >= 10;
+export const isRimLine = k => k === 0 || k === 4 || k === 5 || k === 9;
+export const isRim = i => i < 5 || i > 19 || i % 5 === 0 || i % 5 === 4;
+export const RIM = [...Array(25).keys()].filter(isRim), CENTRE = [...Array(25).keys()].filter(i => !isRim(i));
 export const isCard = c => !!c && !c.seal;
 export const RES_MAX = 10;
 
 export const SKILLS = {
-  heal: { name: 'Lay on Hands', cost: 6, text: 'Mend a quarter of your life.' },
-  palm: { name: 'Palm', cost: 4, target: true, text: 'Lift any card off the Slab into your hand.' },
-  immolate: { name: 'Immolate', cost: 5, target: true, text: 'Burn a card off the Slab. The foe takes your Attack and catches fire.' },
-  bloodlust: { name: 'Bloodlust', cost: 5, text: 'Lay two more cards this turn.' },
+  heal: { name: 'Lay on Hands', cost: 7, text: 'Mend a quarter of your life.' },
+  palm: { name: 'Palm', cost: 5, target: true, text: 'Lift any card off the Slab into your hand. A rim stone is left free; in the middle the deck deals another.' },
+  immolate: { name: 'Immolate', cost: 5, target: true, text: 'Burn a card off the Slab (the deck refills the middle). The foe takes your Attack and catches fire.' },
+  bloodlust: { name: 'Bloodlust', cost: 6, text: 'Strike a second line this turn.' },
   exhume: { name: 'Exhume', cost: 5, text: 'Draw a Hollow card: it stands for any card.' },
-  mark: { name: 'Mark Prey', cost: 5, text: 'Your next struck line hits twice as hard.' },
+  mark: { name: 'Mark Prey', cost: 4, text: 'Your next struck line hits twice as hard.' },
+};
+/** What a foe can do when its skill comes round (every `every` of its turns; a foe with several takes them in order). */
+export const FOE_SKILLS = {
+  howl: { name: 'Howl', text: 'Its next struck line hits twice as hard.' },
+  bulwark: { name: 'Bulwark', text: 'Raises a guard that soaks the next blows.' },
+  venom: { name: 'Venom', text: 'Sets you burning for three turns.' },
+  frost: { name: 'Rime', text: 'Chills you: your next blow lands lighter.' },
+  stack: { name: 'Stacked Deck', text: 'Draws a Hollow card, which stands for any card.' },
+  filch: { name: 'Filch', text: 'Steals the best card in your hand.' },
+  seal: { name: 'Seal', text: 'Seals the rim stones you most want, for two of your turns.' },
+  mend: { name: 'Knit', text: 'Mends a part of its life.' },
+  drain: { name: 'Drain', text: 'Takes its Attack in life from you and mends as much.' },
+  jumble: { name: 'Upheaval', text: 'Tears three cards out of the middle of the Slab; the deck deals others.' },
+  onslaught: { name: 'Onslaught', text: 'Strikes two lines this turn.' },
 };
 
 function mkSide(d, isHero) {
   return {
-    isHero, name: d.name, hp: Math.min(d.hp, d.max), max: d.max, atk: d.atk, armor: d.armor || 0, handSize: d.handSize || 4, plays: d.plays || 2,
-    hand: [], res: d.res || 0, st: { burn: null, chill: 0, frozen: 0, mark: 0 }, perks: d.perks || {}, skill: d.skill || null,
+    isHero, name: d.name, hp: Math.min(d.hp, d.max), max: d.max, atk: d.atk, armor: d.armor || 0, handSize: d.handSize || 4,
+    hand: [], res: d.res || 0, st: { burn: null, chill: 0, frozen: 0, mark: 0, guard: 0 }, perks: d.perks || {}, skill: d.skill || null,
     potions: d.potions || 0, cunning: d.cunning == null ? 1 : d.cunning, turns: 0,
+    ai: d.ai || {}, skills: d.skills || [], every: d.every || 4,
   };
 }
 
 export function newBattle(hero, foe, R) {
-  const B = { R, board: Array(25).fill(null), deck: freshDeck(R), burned: [], sides: [mkSide(hero, true), mkSide(foe, false)], turn: 0, left: 0, laid: 0, undo: null, over: -1, round: 0 };
-  // seven cards lie on the Slab already; no line starts more than three deep
-  const cells = R.shuffle([...Array(25).keys()]);
-  let n = 0;
-  for (const c of cells) {
-    if (n >= 7) break;
-    if (LINES_OF[c].some(k => LINES[k].filter(i => B.board[i]).length >= 3)) continue;
-    B.board[c] = B.deck.pop(); n++;
-  }
+  const B = { R, board: Array(25).fill(null), deck: freshDeck(R), burned: [], sides: [mkSide(hero, true), mkSide(foe, false)], turn: 0, left: 0, strikes: 0, laid: 0, pend: null, struck: false, passes: 0, over: -1, round: 0, deal: 0 };
+  const ev = [];
+  deal(B, ev);
   for (const S of B.sides) { for (let i = 0; i < (S.perks.startWild || 0); i++) S.hand.push(hollow()); fill(B, S); if (S.perks.firstBlood) S.st.mark = 1; }
   if (B.sides[1].perks.quick) B.turn = 1;
-  const ev = []; begin(B, ev);
+  begin(B, ev);
   return { B, ev };
 }
 
@@ -56,9 +70,19 @@ function draw(B) {
   return B.deck.pop() || null;
 }
 function fill(B, S) { while (S.hand.length < S.handSize) { const c = draw(B); if (!c) break; S.hand.push(c); } }
+/** Sweep the Slab and deal nine cards on its middle: a new round. */
+function deal(B, ev) {
+  for (let i = 0; i < 25; i++) { const c = B.board[i]; if (isCard(c)) B.burned.push(c); B.board[i] = null; }
+  const cells = [];
+  for (const i of CENTRE) { const c = draw(B); if (!c) break; B.board[i] = c; cells.push([i, c]); }
+  B.deal++; B.passes = 0; B.pend = null;
+  ev.push({ t: 'deal', n: B.deal, cells });
+}
 
 function hurt(B, w, n, ev, why) {
-  const S = B.sides[w]; n = Math.max(0, Math.round(n)); S.hp = Math.max(0, S.hp - n);
+  const S = B.sides[w]; n = Math.max(0, Math.round(n));
+  if (S.st.guard > 0 && why !== 'burn') { const g = Math.min(S.st.guard, n); S.st.guard -= g; n -= g; ev.push({ t: 'guard', w, n: g, left: S.st.guard }); if (n <= 0) return; }
+  S.hp = Math.max(0, S.hp - n);
   ev.push({ t: 'hurt', w, n, why });
   if (S.hp <= 0 && B.over < 0) { B.over = 1 - w; ev.push({ t: 'over', win: 1 - w }); }
 }
@@ -68,16 +92,18 @@ function mend(B, w, n, ev) {
 }
 
 /** What a struck line would do: worked out without touching anything (the foe's wits and the hints use it too). */
-export function lineHit(B, w, e, k, combo, markLeft) {
+export function lineHit(B, w, e, k, combo, markLeft, chillLeft) {
   const A = B.sides[w], D = B.sides[1 - w], P = A.perks;
   let mult = e.mult; if (mult <= 0) return null;
   mult += (P.hand && P.hand[e.id]) || 0;
   let f = 1;
   if (combo > 1) f += 0.5;
   if (isDiag(k)) f += P.diag || 0;
+  if (isRimLine(k)) f += P.rim || 0;
   if (P.rage) f += Math.min(0.6, Math.floor((1 - A.hp / A.max) * 10) * 0.1);
   if (P.furious && A.hp * 2 < A.max) f += 0.35;
   const mark = markLeft == null ? A.st.mark : markLeft; if (mark) f += 1;
+  const chill = chillLeft == null ? A.st.chill : chillLeft;
   const lv = [0, 0, 0, 0];
   for (let s = 0; s < 4; s++) {
     if (e.suits[s] < 2) continue;
@@ -85,8 +111,9 @@ export function lineHit(B, w, e, k, combo, markLeft) {
     if (D.perks.ward === s) lv[s] = 0;
   }
   f += 0.25 * lv[0];
+  if (chill) f *= 1 - 0.25 * Math.min(2, chill);
   const dmg = Math.max(1, Math.round(A.atk * mult * f) - D.armor);
-  const out = { dmg, mult, lv, mark: !!mark, hand: e };
+  const out = { dmg, mult, lv, mark: !!mark, chilled: !!chill, hand: e };
   if (lv[1]) out.burn = { d: Math.max(1, Math.ceil(A.atk * 0.4 * lv[1])), t: 3 };
   if (lv[2]) out.chill = lv[2];
   if (lv[3]) out.heal = Math.round(dmg * 0.25 * lv[3]);
@@ -101,20 +128,65 @@ function begin(B, ev) {
   ev.push({ t: 'turn', w });
   if (S.st.burn) { hurt(B, w, S.st.burn.d, ev, 'burn'); if (--S.st.burn.t <= 0) S.st.burn = null; if (B.over >= 0) return; }
   if (S.perks.regen) mend(B, w, S.perks.regen, ev);
-  if (S.perks.seals && S.turns % 3 === 0) {
-    const free = B.board.map((c, i) => c ? -1 : i).filter(i => i >= 0);
-    B.R.shuffle(free);
-    const cells = free.slice(0, Math.min(S.perks.seals, Math.max(0, free.length - 4)));
-    for (const c of cells) B.board[c] = { seal: 3 };
-    if (cells.length) ev.push({ t: 'seal', w, cells });
-  }
-  B.undo = null; B.laid = 0; B.redrawn = false;
-  if (S.st.frozen > 0) { S.st.frozen--; ev.push({ t: 'frozen', w }); B.left = 0; endTurn(B, ev); return; }
-  B.left = Math.max(1, S.plays - (S.st.chill > 0 ? 1 : 0));
-  if (S.st.chill > 0) { S.st.chill--; ev.push({ t: 'chilled', w }); }
+  B.pend = null; B.laid = 0; B.redrawn = false; B.struck = false; B.strikes = 1;
+  if (S.st.frozen > 0) { S.st.frozen--; ev.push({ t: 'frozen', w }); B.left = 0; B.strikes = 0; B.struck = true; endTurn(B, ev); return; }
+  B.left = 2;
+  if (S.skills.length && S.turns % S.every === 0) { foeSkill(B, w, S.skills[(S.turns / S.every - 1) % S.skills.length], ev); if (B.over >= 0) return; }
+}
+/** Turns until the foe's next skill, and which: { id, in } or null. */
+export function nextFoeSkill(B) {
+  const S = B.sides[1]; if (!S.skills.length) return null;
+  const n = Math.ceil((S.turns + 1) / S.every) * S.every;   // `in` 1: on its next turn
+  return { id: S.skills[(n / S.every - 1) % S.skills.length], in: n - S.turns, every: S.every };
+}
+function foeSkill(B, w, id, ev) {
+  const S = B.sides[w], D = B.sides[1 - w];
+  const e = { t: 'fskill', w, id }; ev.push(e);
+  if (id === 'howl') S.st.mark = 1;
+  else if (id === 'bulwark') { S.st.guard += Math.round(S.atk * 2.5); e.n = S.st.guard; }
+  else if (id === 'venom') { const d = Math.max(1, Math.ceil(S.atk * 0.4)); D.st.burn = { d: Math.max(d, D.st.burn ? D.st.burn.d : 0), t: 3 }; ev.push({ t: 'status', w: 1 - w, s: 'burn' }); }
+  else if (id === 'frost') { D.st.chill = Math.max(D.st.chill, S.perks.deepFrost ? 2 : 1); ev.push({ t: 'status', w: 1 - w, s: 'chill' }); }
+  else if (id === 'stack') S.hand.push(hollow());
+  else if (id === 'filch') {
+    if (D.hand.length) {
+      const c = D.hand.reduce((a, x) => (x.w ? 99 : x.r) > (a.w ? 99 : a.r) ? x : a);
+      D.hand.splice(D.hand.indexOf(c), 1); S.hand.push(c); e.card = c;
+    }
+  } else if (id === 'seal') {
+    // the stones the other fighter would strike hardest with, as things stand
+    const want = moves(B, 1 - w).sort((a, b) => b.v - a.v)[0];
+    const free = RIM.filter(i => B.board[i] == null); B.R.shuffle(free);
+    const cells = want ? want.put.map(p => p.cell) : [];
+    for (const i of free) { if (cells.length >= (S.perks.seals || 1)) break; if (!cells.includes(i)) cells.push(i); }
+    const take = cells.slice(0, Math.max(0, Math.min(S.perks.seals || 1, free.length - 2)));
+    for (const c of take) B.board[c] = { seal: 3 };
+    e.cells = take;
+  } else if (id === 'mend') mend(B, w, S.max * 0.1, ev);
+  else if (id === 'drain') { const h = D.hp; hurt(B, 1 - w, S.atk, ev, 'skill'); mend(B, w, h - D.hp, ev); }
+  else if (id === 'jumble') {
+    const cells = B.R.shuffle(CENTRE.filter(i => isCard(B.board[i]))).slice(0, 3), out = [];
+    for (const i of cells) { B.burned.push(B.board[i]); const c = draw(B); B.board[i] = c; out.push([i, c]); }
+    e.cells = out;
+  } else if (id === 'onslaught') B.strikes = 2;
 }
 
-export const canPlace = (B, cell) => B.over < 0 && B.left > 0 && B.board[cell] == null;
+const full = (B, k) => LINES[k].every(i => isCard(B.board[i]));
+const gaps = (B, k) => LINES[k].filter(i => B.board[i] == null);
+const shut = (B, k) => LINES[k].some(i => B.board[i] && B.board[i].seal);
+/** May a card be laid on `cell` now? Only on a free rim stone, and only where it finishes a line of five, or is the first of two that will. */
+export function canPlace(B, cell) {
+  if (B.over >= 0 || B.left <= 0 || B.strikes <= 0 || !isRim(cell) || B.board[cell] != null) return false;
+  const S = B.sides[B.turn];
+  for (const k of LINES_OF[cell]) {
+    if (shut(B, k)) continue;
+    const g = gaps(B, k).length;                            // counting this stone
+    if (g === 1 && (B.pend == null || LINES[k].includes(B.pend))) return true;
+    if (g === 2 && B.pend == null && B.left >= 2 && S.hand.length >= 2) return true;
+  }
+  return false;
+}
+/** Is there any stone the side to move could lay on? */
+export const hasMove = B => B.sides[B.turn].hand.length > 0 && RIM.some(i => canPlace(B, i));
 
 /** Lay a card from the hand of whoever's turn it is. Returns the events for the UI to play. */
 export function place(B, cardId, cell) {
@@ -125,9 +197,12 @@ export function place(B, cardId, cell) {
   B.board[cell] = c; B.left--; B.laid++;
   S.res = Math.min(RES_MAX, S.res + 1);
   ev.push({ t: 'place', w, cell, card: c });
-  const done = LINES_OF[cell].filter(k => LINES[k].every(i => isCard(B.board[i])));
-  B.undo = done.length ? null : { cell, cardId: c.id };
-  if (done.length) strike(B, w, done, ev);
+  const done = LINES_OF[cell].filter(k => full(B, k));
+  if (done.length) {
+    B.pend = null; B.struck = true; B.strikes--;
+    B.left = B.strikes > 0 ? 2 : 0;
+    strike(B, w, done, ev);
+  } else B.pend = cell;
   return ev;
 }
 
@@ -135,13 +210,14 @@ function strike(B, w, done, ev) {
   const A = B.sides[w], D = B.sides[1 - w];
   const reads = done.map(k => ({ k, e: evalLine(LINES[k].map(i => B.board[i])) }));
   const scoring = reads.filter(x => x.e.mult > 0).length;
-  let mark = A.st.mark;
+  let mark = A.st.mark, chill = A.st.chill;
   for (const { k, e } of reads) {
-    const h = lineHit(B, w, e, k, scoring, mark);
+    const h = lineHit(B, w, e, k, scoring, mark, chill);
     ev.push({ t: 'line', w, k, cells: LINES[k], hand: e, hit: h, combo: scoring > 1 });
     if (!h) continue;
     if (h.mark) { mark = 0; A.st.mark = 0; }
-    A.res = Math.min(RES_MAX, A.res + 2 + (A.perks.resLine || 0));
+    if (h.chilled) { chill = 0; A.st.chill = 0; }
+    A.res = Math.min(RES_MAX, A.res + 1 + (A.perks.resLine || 0));
     hurt(B, 1 - w, h.dmg, ev, 'line');
     if (h.heal) mend(B, w, h.heal, ev);
     if (h.burn) { const b = D.st.burn; D.st.burn = { d: Math.max(h.burn.d, b ? b.d : 0), t: 3 }; ev.push({ t: 'status', w: 1 - w, s: 'burn' }); }
@@ -151,25 +227,26 @@ function strike(B, w, done, ev) {
     }
     if (D.perks.thorns && B.over < 0) hurt(B, w, D.perks.thorns, ev, 'thorns');
   }
-  const gone = new Set(); for (const { k } of reads) for (const i of LINES[k]) gone.add(i);
-  for (const i of gone) { B.burned.push(B.board[i]); B.board[i] = null; }
-  ev.push({ t: 'burn', cells: [...gone] });
   for (let s = 0; s < 2; s++) if (B.sides[s].perks.tithe && B.over < 0) mend(B, s, B.sides[s].perks.tithe, ev);
 }
 
-/** Take back the card just laid, if it struck nothing. */
+/** Take back the card just laid, while it waits for its second. */
 export function takeBack(B) {
-  const u = B.undo; if (!u || B.over >= 0) return false;
-  const S = B.sides[B.turn], c = B.board[u.cell];
-  B.board[u.cell] = null; S.hand.push(c); B.left++; B.laid--; S.res = Math.max(0, S.res - 1); B.undo = null;
+  if (B.pend == null || B.over >= 0) return false;
+  const S = B.sides[B.turn], c = B.board[B.pend];
+  B.board[B.pend] = null; S.hand.push(c); B.left++; B.laid--; S.res = Math.max(0, S.res - 1); B.pend = null;
   return true;
 }
 
+/** End the turn. A card still waiting for its second goes back to the hand; a turn with no strike is a pass. */
 export function endTurn(B, ev = []) {
   if (B.over >= 0) return ev;
   const S = B.sides[B.turn];
+  if (B.pend != null) { const cell = B.pend; takeBack(B); ev.push({ t: 'back', cell }); }
+  if (B.struck) B.passes = 0; else { B.passes++; ev.push({ t: 'pass', w: B.turn }); }
   fill(B, S);
-  if (B.turn === 1) for (let i = 0; i < 25; i++) { const c = B.board[i]; if (c && c.seal && --c.seal <= 0) B.board[i] = null; }   // seals wear off as the foe's turns pass
+  if (B.turn === 1) for (let i = 0; i < 25; i++) { const c = B.board[i]; if (c && c.seal && --c.seal <= 0) { B.board[i] = null; ev.push({ t: 'unseal', cell: i }); } }   // seals wear off as the foe's turns pass
+  if (B.passes >= 2 || !RIM.some(i => B.board[i] == null)) deal(B, ev);
   B.turn = 1 - B.turn;
   begin(B, ev);
   return ev;
@@ -180,29 +257,30 @@ export const canRedraw = B => B.over < 0 && B.laid === 0 && !B.redrawn;
 export function redraw(B) {
   const ev = []; if (!canRedraw(B)) return ev;
   const S = B.sides[B.turn];
-  B.burned.push(...S.hand); S.hand = [];
+  B.burned.push(...S.hand.filter(c => !c.w)); const keep = S.hand.filter(c => c.w); S.hand = keep;
   ev.push({ t: 'redraw', w: B.turn });
-  if (S.perks.sleight) { fill(B, S); B.redrawn = true; B.undo = null; return ev; }
+  if (S.perks.sleight) { fill(B, S); B.redrawn = true; return ev; }
   return endTurn(B, ev);
 }
 
 export function canSkill(B) {
   const S = B.sides[0], k = SKILLS[S.skill];
-  return !!k && B.over < 0 && B.turn === 0 && S.res >= k.cost;
+  return !!k && B.over < 0 && B.turn === 0 && S.res >= k.cost && B.pend == null && (S.skill !== 'bloodlust' || B.strikes > 0);
 }
 export function useSkill(B, cell) {
   const ev = [], S = B.sides[0], k = SKILLS[S.skill];
   if (!canSkill(B)) return ev;
   if (k.target && !isCard(B.board[cell])) return ev;
-  S.res -= k.cost; B.undo = null;
+  S.res -= k.cost;
   ev.push({ t: 'skill', id: S.skill, cell });
+  const lift = () => { const c = B.board[cell]; B.board[cell] = isRim(cell) ? null : draw(B); ev.push({ t: 'swap', cells: [[cell, B.board[cell]]] }); return c; };
   if (S.skill === 'heal') mend(B, 0, S.max * 0.25, ev);
-  else if (S.skill === 'palm') { S.hand.push(B.board[cell]); B.board[cell] = null; }
+  else if (S.skill === 'palm') S.hand.push(lift());
   else if (S.skill === 'immolate') {
-    B.burned.push(B.board[cell]); B.board[cell] = null; ev.push({ t: 'burn', cells: [cell] });
+    const c = lift(); if (!c.w) B.burned.push(c);
     hurt(B, 1, S.atk, ev, 'skill');
     const D = B.sides[1], d = Math.max(1, Math.ceil(S.atk * 0.4)); D.st.burn = { d: Math.max(d, D.st.burn ? D.st.burn.d : 0), t: 3 }; ev.push({ t: 'status', w: 1, s: 'burn' });
-  } else if (S.skill === 'bloodlust') B.left += 2;
+  } else if (S.skill === 'bloodlust') { B.strikes++; B.left = 2; }
   else if (S.skill === 'exhume') S.hand.push(hollow());
   else if (S.skill === 'mark') S.st.mark = 1;
   return ev;
@@ -215,79 +293,78 @@ export function usePotion(B) {
 }
 
 // ------------------------------------------------------------------------------------------------ wits
-/** What laying `card` on `cell` would complete, as things stand: [{ k, e, hit }] (nothing is changed). */
-export function peek(B, card, cell, w = B.turn) {
-  const was = B.board[cell]; B.board[cell] = card;
-  const done = LINES_OF[cell].filter(k => LINES[k].every(i => isCard(B.board[i])));
-  const reads = done.map(k => ({ k, e: evalLine(LINES[k].map(i => B.board[i])) }));
+/** What laying these cards ([{ card, cell }]) would strike, as things stand: [{ k, e, hit }] (nothing is changed). */
+export function peek(B, put, w = B.turn) {
+  const was = put.map(p => B.board[p.cell]); put.forEach(p => { B.board[p.cell] = p.card; });
+  const ks = new Set(); for (const p of put) for (const k of LINES_OF[p.cell]) if (full(B, k)) ks.add(k);
+  const reads = [...ks].map(k => ({ k, e: evalLine(LINES[k].map(i => B.board[i])) }));
   const n = reads.filter(x => x.e.mult > 0).length;
-  let mark = B.sides[w].st.mark;
-  for (const x of reads) { x.hit = lineHit(B, w, x.e, x.k, n, mark); if (x.hit && x.hit.mark) mark = 0; }
-  B.board[cell] = was;
+  let mark = B.sides[w].st.mark, chill = B.sides[w].st.chill;
+  for (const x of reads) { x.hit = lineHit(B, w, x.e, x.k, n, mark, chill); if (x.hit) { if (x.hit.mark) mark = 0; if (x.hit.chilled) chill = 0; } }
+  put.forEach((p, i) => { B.board[p.cell] = was[i]; });
   return reads;
 }
 
-// how good a part-built line looks to whoever gets to finish it (in multiples of Attack, roughly)
-function promise(cs) {
-  const n = cs.length; if (n < 3) return 0;
-  const rc = {}, sc = [0, 0, 0, 0]; let wild = 0;
-  for (const c of cs) { if (c.w) { wild++; continue; } rc[c.r] = (rc[c.r] || 0) + 1; sc[c.s]++; }
-  const cnt = Object.values(rc).sort((a, b) => b - a), top = (cnt[0] || 0) + wild, two = cnt[1] || 0;
-  let v = 0.6;
-  if (top >= 4) v = 9; else if (top === 3) v = two === 2 ? 6 : 3.6; else if (top === 2) v = two === 2 ? 3 : 1.6;
-  if (Math.max(...sc) + wild === n) v = Math.max(v, n === 4 ? 2.6 : 1.5);
-  const rs = Object.keys(rc).map(Number);
-  if (rs.length + wild === n && Math.max(...rs) - Math.min(...rs) <= 4) v = Math.max(v, n === 4 ? 1.8 : 1);
-  return v * (n === 4 ? 1 : 0.55);
-}
-function threat(B) {
-  let m = 0, sum = 0;
-  for (const l of LINES) {
-    if (l.some(i => B.board[i] && B.board[i].seal)) continue;
-    const cs = l.map(i => B.board[i]).filter(Boolean);
-    const p = promise(cs); sum += p; if (p > m) m = p;
-  }
-  return m + sum * 0.15;
-}
-
-/** The best cards to lay now for the side to move: [{ cardId, cell }] (possibly empty). `cunning` 0..1. */
-export function think(B, cunning = B.sides[B.turn].cunning) {
-  const w = B.turn, S = B.sides[w], D = B.sides[1 - w], R = B.R;
-  const free = []; for (let i = 0; i < 25; i++) if (B.board[i] == null) free.push(i);
-  if (!free.length || !S.hand.length || B.left <= 0) return [];
-  if (R() > 0.35 + cunning * 0.65) return [{ cardId: R.pick(S.hand).id, cell: R.pick(free) }];
-  const worth = (h) => h ? (h.dmg >= D.hp ? 1e4 : 0) + h.dmg + (h.heal || 0) * 0.6 + (h.burn ? h.burn.d * 2 : 0) + (h.chill ? S.atk * h.chill : 0) : 0;
-  const lay = (c, cell) => {                                  // lay for real on the board array; returns [value, undo]
-    const reads = peek(B, c, cell, w);
-    let v = 0; for (const x of reads) v += worth(x.hit);
-    B.board[cell] = c;
-    const gone = [];
-    if (reads.length) { const g = new Set(); for (const x of reads) for (const i of LINES[x.k]) g.add(i); for (const i of g) { gone.push([i, B.board[i]]); B.board[i] = null; } }
-    return [v, () => { for (const [i, x] of gone) B.board[i] = x; B.board[cell] = null; }];
+/** Every strike side `w` could make with the hand it holds, as if it were to move: [{ put: [{ card, cell }], reads, dmg, v }]. */
+export function moves(B, w, pend = null) {
+  const S = B.sides[w], D = B.sides[1 - w], out = [], rw = S.ai.rune || 0;
+  const worth = h => h ? h.dmg + (h.heal || 0) * 0.6 + ((h.burn ? h.burn.d * 2 : 0) + (h.chill ? D.atk * 0.8 * h.chill : 0)) * (1 + rw) : 0;
+  const add = put => {
+    const reads = peek(B, put, w); let dmg = 0, v = 0, top = 0;
+    for (const x of reads) { if (x.hit) dmg += x.hit.dmg; v += worth(x.hit); if (x.e.rank > top) top = x.e.rank; }
+    const g = Math.min(dmg, D.st.guard || 0);
+    out.push({ put, reads, dmg: dmg - g, v: v - g, top, wild: put.some(p => p.card.w) });
   };
-  const tw = cunning * S.atk * 0.8 * (D.atk / Math.max(1, S.atk));
-  let best = null, bv = -1e9;
-  const seen = new Set();
-  for (const a of S.hand) {
-    const ka = a.w ? 'w' : a.r * 4 + a.s; if (seen.has(ka)) continue; seen.add(ka);
-    for (const ca of free) {
-      const [va, undoA] = lay(a, ca);
-      let v = va - tw * threat(B) + R() * 0.2;
-      if (v > bv) { bv = v; best = [{ cardId: a.id, cell: ca }]; }
-      if (B.left >= 2) for (const b of S.hand) {
-        if (b === a) continue;
-        for (let cb = 0; cb < 25; cb++) {
-          if (B.board[cb] != null) continue;
-          const [vb, undoB] = lay(b, cb);
-          v = va + vb - tw * threat(B) + R() * 0.2;
-          undoB();
-          if (v > bv) { bv = v; best = [{ cardId: a.id, cell: ca }, { cardId: b.id, cell: cb }]; }
-        }
-      }
-      undoA();
-    }
+  const uniq = []; const seen = new Set();
+  for (const c of S.hand) { const key = c.w ? 'w' : c.r * 4 + c.s; if (!seen.has(key)) { seen.add(key); uniq.push(c); } }
+  for (let k = 0; k < LINES.length; k++) {
+    if (shut(B, k)) continue;
+    const g = gaps(B, k);
+    if (pend != null && !LINES[k].includes(pend)) continue;
+    if (g.length === 1) for (const a of uniq) add([{ card: a, cell: g[0] }]);
+    else if (g.length === 2 && pend == null && S.hand.length >= 2) for (const a of uniq) for (const b of S.hand) { if (b !== a) add([{ card: a, cell: g[0] }, { card: b, cell: g[1] }]); }
   }
-  return best || [];
+  return out;
+}
+/** The best blow the other side could answer with on the Slab as it stands, by the hand it holds (hands are open). */
+function reply(B, w) { let m = 0; for (const x of moves(B, 1 - w)) if (x.v > m) m = x.v; return m; }
+
+/** The strike to make now for the side to move: [{ cardId, cell }] (empty: pass). `cunning` 0..1; the side's `ai` is its plan:
+ *  deny (how much it minds what it leaves you), rune (how it prizes its suits' runes), hold (scorn for small hands). */
+export function think(B, cunning = B.sides[B.turn].cunning) {
+  const w = B.turn, S = B.sides[w], D = B.sides[1 - w], R = B.R, ai = S.ai;
+  if (B.left <= 0 || B.strikes <= 0 || !S.hand.length) return [];
+  const all = moves(B, w, B.pend);
+  if (!all.length) return [];
+  const out = m => m.put.map(p => ({ cardId: p.card.id, cell: p.cell }));
+  if (R() > 0.35 + cunning * 0.65) return out(R.pick(all));
+  for (const m of all) {
+    m.s = m.v;
+    if (ai.hold && m.top < 3) m.s *= 1 - 0.5 * ai.hold;                // a gambler scorns a pair
+    if (m.wild && m.top < 3) m.s *= 0.5;                               // a Hollow card is not for a pair
+    if (m.dmg >= D.hp) m.s += 1e4;
+    m.s += R() * 0.2;
+  }
+  all.sort((a, b) => b.s - a.s);
+  const deny = (ai.deny == null ? 0.5 : ai.deny) * cunning;
+  let best = null, bs = -1e9;
+  if (deny > 0 && all[0].s < 1e4) {
+    const hold = S.hand;
+    for (const m of all.slice(0, cunning >= 0.8 ? 6 : 3)) {
+      const was = m.put.map(p => B.board[p.cell]); m.put.forEach(p => { B.board[p.cell] = p.card; });
+      S.hand = hold.filter(c => !m.put.some(p => p.card === c));
+      const r = reply(B, w);
+      m.put.forEach((p, i) => { B.board[p.cell] = was[i]; }); S.hand = hold;
+      const s = m.s - deny * r - (r >= S.hp ? 500 : 0);
+      if (s > bs) { bs = s; best = m; }
+    }
+    if (B.pend == null && bs < 0 && !B.struck) {                        // nothing worth the opening it leaves: pass, if passing leaves less
+      const r = reply(B, w);
+      if (-deny * r - (r >= S.hp ? 500 : 0) > bs) return [];
+    }
+  } else best = all[0];
+  if (ai.hold && best.top < 2 && B.pend == null && !B.struck && R() < ai.hold * 0.5) return [];
+  return out(best);
 }
 
 /** Play one whole turn for the side to move with `think` (the foe; and the hero in the headless checks). */
@@ -297,18 +374,32 @@ export function autoTurn(B, opts = {}) {
     const k = SKILLS[S.skill];
     if (S.potions > 0 && S.hp < S.max * 0.4) ev.push(...usePotion(B));
     if (k && !k.target && canSkill(B) && (S.skill !== 'heal' || S.hp < S.max * 0.6) && (S.skill !== 'mark' || !S.st.mark)) ev.push(...useSkill(B));
-    if (S.perks.sleight && canRedraw(B)) {                    // a quick hand with nothing to strike and no pair to build on deals again
-      const open = LINES.some(l => !l.some(i => B.board[i] && B.board[i].seal) && l.filter(i => isCard(B.board[i])).length >= 3);
-      const rs = S.hand.filter(c => !c.w).map(c => c.r);
-      if (!open && !S.hand.some(c => c.w) && rs.every((r, i) => rs.indexOf(r) === i)) ev.push(...redraw(B));
+    if (k && S.skill === 'palm' && canSkill(B)) {             // lift the card that most betters the best strike in hand (a middle stone's new card is not known: count its lines shut)
+      const top = () => moves(B, w).reduce((m, x) => Math.max(m, x.v), 0), base = top();
+      let bc = -1, bv = base * 1.25 + 2;
+      for (let i = 0; i < 25; i++) {
+        const c = B.board[i]; if (!isCard(c)) continue;
+        B.board[i] = isRim(i) ? null : { seal: 1 }; S.hand.push(c);
+        const v = top(); if (v > bv) { bv = v; bc = i; }
+        S.hand.pop(); B.board[i] = c;
+      }
+      if (bc >= 0) ev.push(...useSkill(B, bc));
     }
+    if (k && S.skill === 'immolate' && canSkill(B)) { const on = [...Array(25).keys()].filter(i => isCard(B.board[i])), rim = on.filter(isRim); ev.push(...useSkill(B, B.R.pick(rim.length ? rim : on))); }
   }
-  let guard = 8;
-  while (B.over < 0 && B.turn === w && B.left > 0 && guard-- > 0) {
+  let guard = 6;
+  while (B.over < 0 && B.turn === w && B.left > 0 && B.strikes > 0 && guard-- > 0) {
     const mv = think(B); if (!mv.length) break;
-    for (const m of mv) { if (B.over >= 0 || B.left <= 0) break; if (!S.hand.some(c => c.id === m.cardId) || B.board[m.cell] != null) break; ev.push(...place(B, m.cardId, m.cell)); }
+    for (const m of mv) { const e = place(B, m.cardId, m.cell); if (!e.length) { guard = 0; break; } ev.push(...e); }
   }
-  if (B.over < 0 && B.turn === w) endTurn(B, ev);
+  if (B.over < 0 && B.turn === w) {
+    // nothing struck: a hand with no pair and no Hollow card is thrown in for another
+    const rs = S.hand.filter(c => !c.w).map(c => c.r);
+    if (!B.struck && B.pend == null && canRedraw(B) && !S.hand.some(c => c.w) && (S.perks.sleight || rs.every((r, i) => rs.indexOf(r) === i))) {
+      ev.push(...redraw(B));
+      if (B.turn === w && B.over < 0) return ev.concat(autoTurn(B, { skills: false }));
+    } else endTurn(B, ev);
+  }
   return ev;
 }
 export { HANDS };
