@@ -42,7 +42,7 @@ def put_a(S, height, cx, cy):
 def icon(N, small=False):
     """small: a tab's favicon, where the ring would only blur: no ring, a bigger A."""
     S = N * 4; im = ember_disc(S, S, S / 2, S / 2, S * .44, ring=not small)
-    put_a(im, S * (.92 if small else .72), S / 2, S / 2)
+    put_a(im, S * (.92 if small else .64), S / 2, S / 2)
     return im.resize((N, N), Image.LANCZOS).convert('RGB')
 
 big = icon(512); big.save(UI / 'icon-512.png', optimize=True)
