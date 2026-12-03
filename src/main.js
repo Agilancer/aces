@@ -8,7 +8,7 @@ import { sfx, music, setMute, unlock } from './audio.js';
 const A = 'assets/', KEY = 'aces_of_the_hollow_v1';
 const app = document.getElementById('app');
 const $ = (s, e = app) => e.querySelector(s), $$ = (s, e = app) => [...e.querySelectorAll(s)];
-const wait = ms => new Promise(r => setTimeout(r, ms * (G.fast ? 0.35 : G.meta.brisk ? 0.55 : 1)));
+const wait = ms => new Promise(r => setTimeout(r, ms * (G.turbo ? 0.02 : G.fast ? 0.35 : G.meta.brisk ? 0.55 : 1)));   // ?turbo: a play-test's pace
 const ic = (id, cls = '') => `<svg class="i ${cls}"><use href="#${id}"/></svg>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -160,8 +160,8 @@ function heroStrip() {
 const stopNo = (r, i) => r.chapter * ROAD.length + i + 1;
 const starsHTML = n => `<span class="stars">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</span>`;
 /** Where the stops of a land lie on its map (fractions of the map's width and height): a road winding up from the foot of the screen. */
-const stopX = (ch, i) => 0.5 + 0.33 * Math.sin(i * 1.22 + ch * 1.9 + 0.6);
-const stopAt = (ch, i) => [i === ROAD.length - 1 ? 0.5 + (0.5 - stopX(ch, i - 1)) * 0.7 : stopX(ch, i), 0.93 - i / (ROAD.length - 1) * 0.83];   // the lord stands clear of the last camp
+// a zigzag: left, middle, right, middle ... so no two stops in a row stand over one another (mirrored and shifted land by land)
+const stopAt = (ch, i) => { const x = [0.2, 0.5, 0.8, 0.5][(i + ch) % 4] + 0.035 * Math.sin(i * 2.3 + ch); return [ch % 2 ? 1 - x : x, 0.93 - i / (ROAD.length - 1) * 0.83]; };
 /** The land drawn under the stops: ground, woods and pools scattered clear of the road, and the road itself through every stop. */
 function mapSVG(W, H, ch, chapter, seed) {
   const R = rng(seed), [c0, c1, c2, c3] = ch.land;
@@ -371,7 +371,7 @@ function battle(node, saved) {
     B = { ...saved, R: rng(saved.R) };
     reserveIds(Math.max(0, ...[...B.board, ...B.deck, ...B.burned, ...B.sides.flatMap(S => S.hand)].filter(c => c && c.id).map(c => c.id)));
   } else ({ B, ev } = BT.newBattle(RUN.heroSide(r), f, rng((r.seed ^ (r.n++ * 2654435761)) | 0)));
-  G.B = B; save(); G.sel = null; G.aim = false; G.busy = true;
+  G.node = node; G.B = B; save(); G.sel = null; G.aim = false; G.busy = true;   // (a fight resumed from a save comes here without passing `enter`)
   music(f.kind === 'boss' ? 'boss' : 'fight');
   const ch = RUN.chapterOf(r);
   show(`<div class="bg" style="background-image:url(${A}tex/${ch.tex}.png)"></div>
@@ -469,7 +469,7 @@ function coach(mine) {
   if (tipOn || !mine) return;
   const t = TIPS.find(([id, when]) => !seen[id] && when(B)); if (!t) return;
   seen[t[0]] = 1; save();
-  const el = document.createElement('div'); el.className = 'tip'; el.innerHTML = `<b>A word</b>${typeof t[3] === 'function' ? t[3](B) : t[3]}`;
+  const el = document.createElement('div'); el.className = 'tip' + (t[0] === 'skill' ? ' top' : ''); el.innerHTML = `<b>A word</b>${typeof t[3] === 'function' ? t[3](B) : t[3]}`;
   const off = () => { el.remove(); if (tipOn && tipOn.el === el) tipOn = null; };
   el.onclick = off;
   app.firstChild.appendChild(el); tipOn = { el, done: t[2] };
@@ -752,7 +752,7 @@ function ending(won) {
 (async () => {
   load(); setMute(G.meta.mute); setTimeout(preloadCards, 400);
   const q = new URLSearchParams(location.search);
-  G.fast = q.has('fast');
+  G.fast = q.has('fast') || q.has('turbo'); G.turbo = q.has('turbo');
   try { setBestiary(await (await fetch(A + 'bestiary.json')).json()); }
   catch (e) { app.innerHTML = '<p style="padding:3rem;text-align:center">The bestiary would not open. Serve the repository root.</p>'; return; }
   if (q.get('cls') && CLASSES[q.get('cls')]) {                      // dev: ?cls=wizard&ch=2&row=6 starts straight on the road

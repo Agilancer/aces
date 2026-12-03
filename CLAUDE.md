@@ -5,7 +5,7 @@ Its own design, not a port of any other game: keep it so.
 
 ## Run / test
 ```bash
-python3 -m http.server 8200               # from the repo root; dev: /?cls=wizard&ch=2&row=6&gold=300&fast
+python3 -m http.server 8200               # from the repo root; dev: /?cls=wizard&ch=2&row=6&gold=300&fast (&turbo: no waits, for play-tests)
 node tools/check.mjs [runs=40] [-v]       # the hand reader, then whole runs on auto-play per calling (fights won by land and by foe style)
 python3 tools/gather.py /path/to/hollowbound   # assets/ from a Hollowbound checkout: only what data.js and audio.js name; also src/foley.js
 python3 tools/import.py /path/to/velscour      # the pedlar and the chests (assets/props) from a Velscour checkout

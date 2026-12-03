@@ -45,7 +45,7 @@ function mkFoe(run, kind, r, row, avoid, last) {
   r.shuffle(pool);
   let n = kind === 'boss' ? 1 : kind === 'elite' ? 1 : (r() < run.chapter * 0.2 ? 1 : 0);
   if (kind === 'boss') { hp *= FOE.boss; atk *= 0.85; cunning = 1; }
-  if (kind === 'elite') { hp *= FOE.elite; atk *= 0.95; cunning = Math.max(cunning, 0.85); }
+  if (kind === 'elite') { hp *= FOE.elite; atk *= 0.95; cunning = Math.max(cunning, 0.7 + run.chapter * 0.05); }
   for (const t of pool) {
     if (n <= 0) break; if (traits.includes(t)) continue;
     traits.push(t); n--;
@@ -92,12 +92,12 @@ export function winFight(run, node, hp, potions) {
   else if (k > 1) { out.gold += 15; run.gold += 15; out.fullBelt = true; }
   return out;
 }
-/** A lost fight is fought again: the draughts drunk are gone, and the foe keeps a bruise for each fall (6% of its life, to 30%). */
+/** A lost fight is fought again: the draughts drunk are gone, and the foe keeps a bruise for each fall (8% of its life, to a half). */
 export function fallFight(run, node, potions) {
   const f = node.foe;
   run.potions = potions; run.stats.falls++;
   node.falls = (node.falls || 0) + 1; f.max0 ||= f.max;
-  f.max = f.hp = Math.round(f.max0 * Math.max(0.7, 1 - 0.06 * node.falls));
+  f.max = f.hp = Math.round(f.max0 * Math.max(0.5, 1 - 0.08 * node.falls));
 }
 export const GRIT = 8;
 export const need = run => 4 + run.lvl;
