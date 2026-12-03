@@ -47,10 +47,11 @@ h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.05em}
 .bar .fill{background:linear-gradient(180deg,#e25a48,#a3211c 55%,#6e1414)}
 .bar.fb .fill{background:linear-gradient(180deg,#d84a6a,#8f1c3c 55%,#5a1026)}
 .bar b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.2rem;font-weight:700;text-shadow:0 1px 0 #000,0 0 .3rem #000;letter-spacing:.04em}
-.pips{display:flex;gap:.2rem}
-.pips i{width:1.05rem;height:.9rem;background:#17131a;border:1px solid #4a3d25;transform:skewX(-14deg)}
+.pips{display:flex;gap:.16rem}
+.pips i{width:1.08rem;height:1.2rem;background:#17131a;border:1px solid #3a3020;transform:skewX(-14deg)}
+.pips i.need{border-color:#7a6236}
 .pips i.on{background:linear-gradient(180deg,#ffd27a,#d07a18);border-color:#ffdf9a;box-shadow:0 0 .5rem rgba(240,150,40,.7)}
-.pips i.cost{border-color:#b08a45}
+.pips i.cost{margin-right:.3rem}
 
 /* ---- cards (sized in em: 1em = a tenth of a card's width) */
 .card{position:relative;width:10em;height:13.6em;box-sizing:border-box;border-radius:.7em;background:linear-gradient(160deg,#f6ecd2,#e3d3ad 60%,#cdb98a);border:.14em solid #2a2114;
@@ -84,9 +85,9 @@ h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.05em}
 .pick{background:linear-gradient(180deg,#141015,#08070a)}
 .pick h2{font-size:2rem;text-align:center;margin:1.4rem 0 .4rem;color:#e9dcb8}
 .pick .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;padding:.6rem 1.2rem}
-.pick .cls{position:relative;height:14.5rem;overflow:hidden;background:radial-gradient(90% 70% at 50% 100%,rgba(120,90,50,.35),transparent),#0c0a0d;border:solid transparent;border-width:.4rem;border-image:var(--slot) 14 / .6rem / .2rem stretch}
+.pick .cls{position:relative;height:17rem;overflow:hidden;background:radial-gradient(90% 70% at 50% 100%,rgba(120,90,50,.35),transparent),#0c0a0d;border:solid transparent;border-width:.4rem;border-image:var(--slot) 14 / .6rem / .2rem stretch}
 .pick .cls.on{border-image-source:var(--slot-on);background:radial-gradient(90% 80% at 50% 100%,rgba(240,140,40,.4),transparent),#120d0c}
-.pick .cls img{position:absolute;left:50%;top:.6rem;height:17rem;transform:translateX(-50%);filter:drop-shadow(0 .4rem .6rem #000)}
+.pick .cls img{position:absolute;left:50%;top:.6rem;height:19.5rem;transform:translateX(-50%);filter:drop-shadow(0 .4rem .6rem #000)}
 .pick .cls b{position:absolute;left:0;right:0;bottom:0;padding:1.2rem 0 .3rem;font:700 1.2rem var(--head);letter-spacing:.05em;text-align:center;background:linear-gradient(180deg,transparent,rgba(0,0,0,.92) 55%)}
 .pick .sheet{flex:1;min-height:0;margin:.4rem 1.2rem 0;padding:.8rem 1.2rem;overflow:auto}
 .pick .sheet h3{font-size:1.9rem;color:var(--gold)}
@@ -132,6 +133,8 @@ h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.05em}
 .cell .hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--head);font-weight:900;line-height:1.05;text-align:center;color:#ffe3a0;text-shadow:0 .1em .2em #000,0 0 .6em #000;pointer-events:none}
 .cell .hint b{font-size:5.4em}.cell .hint i{font-style:normal;font-size:2.3em;letter-spacing:.02em;color:#f0d9a8}
 .cell.dud .hint{color:#aaa397}
+.cell .hint.two{opacity:.8}.cell .hint.two b{font-size:4.2em;color:#e9c77a}.cell .hint.two i{font-size:2em;color:#c9b48a}
+.cell.set{box-shadow:inset 0 0 0 .3em #8a6a2c,inset 0 0 1.8em rgba(240,165,58,.25);outline:.35em dashed rgba(255,207,106,.75);outline-offset:-1.4em}
 .cell .card.in{animation:drop .22s cubic-bezier(.2,.8,.3,1.3)}
 @keyframes drop{from{transform:scale(1.6) rotate(-7deg);opacity:0}}
 .cell .card.lit{animation:lit .5s ease-out forwards;z-index:2}
@@ -167,6 +170,10 @@ h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.05em}
 .rb.on{border-image-source:var(--plate-on);color:#fff1cf}
 .rb.arm{border-image-source:var(--plate-on);animation:glow 1s infinite}
 .rb:disabled{opacity:.45;filter:grayscale(.7)}
+.rb s{position:absolute;left:0;right:0;bottom:0;height:100%;transform-origin:50% 100%;background:linear-gradient(0deg,rgba(240,150,40,.34),rgba(240,150,40,.06));pointer-events:none;transition:transform .3s}
+.rb.on s{background:linear-gradient(0deg,rgba(255,190,80,.5),rgba(255,170,60,.12))}
+.rb>*{position:relative}.rb>u{position:absolute}.rb>s{position:absolute}
+.rb u.res{width:2.1rem;height:2.1rem;right:-.5rem;top:-.6rem;line-height:2.1rem;border:0;border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:radial-gradient(circle,#ffd27a,#c27414 70%);color:#2a1604;text-shadow:none}
 .rb u{position:absolute;right:-.2rem;top:-.4rem;min-width:1.7rem;height:1.7rem;box-sizing:border-box;padding:0 .3rem;font:700 1.1rem/1.6rem var(--body);text-decoration:none;color:#fff;background:#7a1512;border:1px solid #d0463a;border-radius:50%}
 @keyframes glow{50%{filter:brightness(1.4) drop-shadow(0 0 .6rem #f0a53a)}}
 .hand{position:relative;display:flex;justify-content:center;gap:.7rem;height:10.4rem;padding:.9rem 0 0;flex:none;font-size:.7rem}
@@ -271,3 +278,17 @@ h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.05em}
 .chest.rareClosed{width:10.9em;height:11.2em;background-position:-24.6em 0.0em}
 .chest.closed{width:10.9em;height:10.6em;background-position:-35.7em 0.0em}
 .chest.pop{animation:drop .35s cubic-bezier(.2,.8,.3,1.3)}
+
+/* ---- the Slab's rim: a stud at the end of every line (main.js gauges) */
+.gauge{position:absolute;z-index:3;width:1.46em;height:1.46em;margin:-.73em 0 0 -.73em;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+  font:900 3em/1 var(--head);color:#2a1604;pointer-events:none;transform:scale(.8);
+  background:radial-gradient(circle at 40% 35%,#5d5243,#221c16 70%);box-shadow:0 .05em .12em #000,inset 0 0 0 .06em #0008;transition:background .25s,box-shadow .25s,transform .25s}
+.gauge.open{background:radial-gradient(circle at 40% 35%,#ffe39a,#e08a1c 70%);box-shadow:0 0 .35em .08em rgba(255,170,50,.85),inset 0 0 0 .06em #6a3a08;transform:scale(1.1)}
+.gauge.hot{background:radial-gradient(circle at 40% 35%,#ffb0a0,#d0302a 70%);color:#2a0402;box-shadow:0 0 .45em .12em rgba(255,60,40,.9),inset 0 0 0 .06em #5a0806;transform:scale(1.2);animation:hotg 1.1s infinite}
+.gauge.shut{background:radial-gradient(circle at 40% 35%,#7a2622,#2a0806 70%);opacity:.8}
+@keyframes hotg{50%{box-shadow:0 0 .7em .2em rgba(255,80,50,1),inset 0 0 0 .06em #5a0806}}
+/* the foe's last cards, until you lay one: a red edge (yours, still to be taken back, wear a blue one) */
+.cell .card.fresh{box-shadow:inset 0 0 0 .22em #f9f1dc,0 0 0 .28em #c83a2e,0 0 1.2em .2em rgba(220,60,40,.55)}
+.suitrow .sd{flex:none;display:flex;align-items:center;justify-content:center;width:3.2rem;height:3.2rem;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f6ecd2,#cdb98a);box-shadow:0 0 0 1px #2a2114,0 .2rem .4rem #000}
+.suitrow .sd svg{width:2.2rem;height:2.2rem}
+.pick .sheet .play{font-style:italic;color:var(--parch);margin:.2rem 0 .6rem}

@@ -93,8 +93,10 @@ function help() {
     <table class="tbl">${HANDS.slice(1).map(h => `<tr><td>${h.name}</td><td>× ${h.mult}</td></tr>`).join('')}</table>
     <p>A line that reads as nothing strikes nothing, but it still burns: spoil a line your foe was building. One card finishing <b>two lines at once</b> strikes with both, each half again as hard.</p>
     <p><b>Runes.</b> Three or more cards of one suit in a struck line wake its rune (three, four, five: one, two, three steps):</p>
-    ${suits.map((s, i) => `<div class="suitrow"><svg style="fill:var(--c${i});filter:drop-shadow(0 0 2px #fff8)"><use href="#s${i}"/></svg><span><b>${SUITS[i].name} · ${s[0]}</b>: ${s[1]}</span></div>`).join('')}
-    <p>Laying cards and striking fills your <b>Resolve</b>; spend it on your calling's skill. <b>Redraw</b> throws your whole hand away for a new one and ends your turn.</p>
+    ${suits.map((s, i) => `<div class="suitrow"><i class="sd"><svg style="fill:var(--c${i})"><use href="#s${i}"/></svg></i><span><b>${SUITS[i].name} · ${s[0]}</b>: ${s[1]}</span></div>`).join('')}
+    <p><b>Open lines.</b> With two cards a turn, any line already holding <b>three</b> can be finished by whoever moves next. The studs on the Slab's rim wake for such lines, <b class="gold">amber</b> at three and <b class="bad">red</b> at four: strike them yourself, or leave them for your foe. The foe's last two cards wear a red edge.</p>
+    <p>Choose a card and the stones tell you what it does: a bright stone strikes now, a dashed one strikes once a second card from your hand finishes the line.</p>
+    <p>Laying cards and striking fills your <b>Resolve</b>; spend it on your calling's skill. <b>Redraw</b> throws your whole hand away for a new one and ends your turn (a Rogue plays on).</p>
     <p>A <b>Hollow</b> card stands for whatever card serves the line best.</p>`, [{ t: 'Understood', v: 1, cls: 'primary' }]);
 }
 
@@ -106,6 +108,7 @@ function pickClass() {
       <div class="grid">${Object.entries(CLASSES).map(([id, x]) => `<button class="cls ${id === cur ? 'on' : ''}" data-c="${id}"><img src="${heroImg(id)}" alt=""><b>${x.name}</b></button>`).join('')}</div>
       <div class="sheet panel"><h3>${c.name}</h3>
         <div class="st"><span class="bad">${ic('i-heart')} ${c.hp} Life</span><span>${ic('s0')} ${c.atk} Attack</span></div>
+        <p class="play">${c.play}</p>
         <p><b class="gold">${c.passive}.</b> ${c.ptext}</p>
         <div class="skrow">${skillIcon(cur)}<p><b class="gold">${k.name}</b> <span class="dim">(${k.cost} Resolve)</span>. ${k.text}</p></div></div>
       <div class="foot"><button class="btn" data-a="back">Back</button><button class="btn primary big" data-a="go">Begin</button></div>`, 'pick');
@@ -224,11 +227,11 @@ function camp(node) {
     <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 1.6rem;gap:1.2rem">
       <div class="big-ic" style="color:#f0a53a;filter:drop-shadow(0 0 2rem #f06a1a)">${ic('i-camp')}</div>
       <div class="panel" style="padding:1rem 1.4rem;text-align:center"><p>The fire is small and the dark is wide. There is time for one thing before it burns down.</p></div>
-      <button class="btn big primary" data-a="rest">Rest · mend ${n} life</button>
-      <button class="btn big" data-a="hone">Whet the blade · +1 Attack for good</button>
+      <button class="btn big ${n ? 'primary' : ''}" data-a="rest" ${n ? '' : 'disabled'}>${n ? `Rest · mend ${n} life` : 'Rest · you are whole'}</button>
+      <button class="btn big ${n ? '' : 'primary'}" data-a="hone">Whet the blade · +1 Attack</button>
     </div>${heroStrip()}`, 'road');
   app.firstChild.onclick = e => {
-    const a = e.target.closest('[data-a]'); if (!a) return;
+    const a = e.target.closest('[data-a]'); if (!a || a.disabled) return;
     if (a.dataset.a === 'kit') return kit(); if (a.dataset.a === 'menu') return menu();
     if (a.dataset.a === 'rest') { RUN.rest(r); sfx('heal'); toast(`Mended ${n}`); } else { RUN.hone(r); sfx('equip'); toast('+1 Attack'); }
     leave();
@@ -245,10 +248,10 @@ function shop(node) {
       <div class="pedlar"><i class="${s.sold.length ? 'happy' : 'idle'}"></i><div class="panel say2">${s.sold.length ? 'A fine choice. It will outlive you, with luck.' : 'Steel, charms, a draught for the road. Coin first, traveller.'}</div></div>
       <div class="panel" style="flex:1;min-height:0;margin:0 1rem 0;padding:.4rem 1rem;overflow:auto">
         ${s.items.map(id => { const it = ITEMS_BY[id], p = RUN.price(it), gone = s.sold.includes(id); return itemRow(it, `<button class="btn sm ${gone ? '' : 'primary'}" data-buy="${id}" ${gone || r.gold < p ? 'disabled' : ''}>${gone ? 'Sold' : p + ' g'}</button>`); }).join('')}
-        <div class="it"><div class="ic sock"><img src="${A}ui/potion_red.png" alt="" class="good"></div><div class="tx"><b>Red Draught</b><span>Mends 35% of your life in a fight. You carry ${r.potions}.</span></div><button class="btn sm primary" data-a="pot" ${r.gold < s.potion ? 'disabled' : ''}>${s.potion} g</button></div>
+        <div class="it"><div class="ic sock"><img src="${A}ui/potion_red.png" alt="" class="good"></div><div class="tx"><b>Red Draught</b><span>Mends 35% of your life in a fight. You carry ${r.potions} of ${RUN.MAX_POTIONS}.</span></div><button class="btn sm primary" data-a="pot" ${r.gold < s.potion || r.potions >= RUN.MAX_POTIONS ? 'disabled' : ''}>${r.potions >= RUN.MAX_POTIONS ? 'Belt full' : s.potion + ' g'}</button></div>
         <div class="it"><div class="ic sock" style="font-size:2.6rem;color:#d0463a">${ic('i-heart')}</div><div class="tx"><b>The Chirurgeon</b><span>Mends half your life, here and now.</span></div><button class="btn sm primary" data-a="mend" ${r.gold < s.mend || r.hp >= t.max ? 'disabled' : ''}>${s.mend} g</button></div>
       </div>
-      <div style="padding:1rem 1rem 0;display:flex"><button class="btn big" style="flex:1" data-a="leave">Back to the road</button></div>${heroStrip()}`, 'road');
+      <div style="padding:1rem 1rem 0;display:flex;gap:1rem"><button class="btn" style="flex:1" data-a="reroll" ${r.gold < RUN.rerollCost(s.rolls || 0) ? 'disabled' : ''}>Fresh wares · ${RUN.rerollCost(s.rolls || 0)} g</button><button class="btn primary" style="flex:1" data-a="leave">To the road</button></div>${heroStrip()}`, 'road');
     app.firstChild.onclick = async e => {
       const b = e.target.closest('[data-buy]'), a = e.target.closest('[data-a]');
       if (b && !b.disabled) { const id = b.dataset.buy, p = RUN.price(ITEMS_BY[id]); if (await acquire(id)) { r.gold -= p; s.sold.push(id); sfx('coin'); save(); } draw(); return; }
@@ -256,6 +259,7 @@ function shop(node) {
       const k = a.dataset.a;
       if (k === 'kit') return kit(); if (k === 'menu') return menu();
       if (k === 'pot') { r.gold -= s.potion; r.potions++; sfx('coin'); save(); draw(); }
+      else if (k === 'reroll') { r.gold -= RUN.rerollCost(s.rolls || 0); s.rolls = (s.rolls || 0) + 1; s.items = RUN.shopStock(r).items; s.sold = []; sfx('ui_open'); save(); draw(); }
       else if (k === 'mend') { r.gold -= s.mend; r.hp = Math.min(t.max, r.hp + Math.round(t.max * 0.5)); sfx('heal'); save(); draw(); }
       else if (k === 'leave') leave();
     };
@@ -286,7 +290,7 @@ function battle(node) {
         <div class="row">${f.traits.map(t => `<button class="chip ${f.kind !== 'fight' ? 'hot' : ''}" data-trait="${t}">${TRAITS[t].name}</button>`).join('')}</div>
         <div id="fbar">${bar(f.hp, f.max, 'fb')}</div>
         <div class="row"><span class="stat">${ic('s0')} ${f.atk}</span>${f.armor ? `<span class="stat">${ic('i-shield')} ${f.armor}</span>` : ''}<span id="fst" class="row"></span><span class="fhand" id="fhand"></span></div></div></div>
-    <div class="mid"><div class="slab" id="slab">${Array.from({ length: 25 }, (_, i) => `<div class="cell" data-c="${i}"></div>`).join('')}</div></div>
+    <div class="mid"><div class="slab" id="slab">${Array.from({ length: 25 }, (_, i) => `<div class="cell" data-c="${i}"></div>`).join('')}${BT.LINES.map((l, k) => `<i class="gauge" data-k="${k}" style="${gaugeAt(k)}"></i>`).join('')}</div></div>
     <div class="me"><div class="pic sock" id="hart"><img src="${heroImg(r.cls)}" alt=""></div>
       <div class="info"><div id="hbar">${bar(B.sides[0].hp, B.sides[0].max)}</div><div class="row"><div class="pips" id="pips"></div><span id="hst" class="row"></span></div></div>
       <div class="acts"><button class="rb" id="bskill"></button><button class="rb" id="bpot"></button></div></div>
@@ -307,6 +311,23 @@ function setCell(i, c, cls = '') {
   const el = $(`.cell[data-c="${i}"]`); if (!el) return;
   el.classList.toggle('sealed', !!(c && c.seal));
   el.innerHTML = c && !c.seal ? cardHTML(c, cls) : '';
+  gauges();
+}
+/** A stud on the Slab's rim for each line (rows at the right, columns below, diagonals at the lower corners): it wakes at three cards,
+ *  when whoever moves next can finish the line with two, and burns hot at four. A sealed line cannot be finished and stays dark. */
+function gaugeAt(k) {
+  const mid = n => 2 + n * 18.78 + 8.84, rim = 96.3, lo = 0.5, pc = v => (v / 96.8 * 100).toFixed(2) + '%';   // em of the Slab inside its 1.6em border (.slab: padding 2em, cells 17.68em, gap 1.1em)
+  const [x, y] = k < 5 ? [rim, mid(k)] : k < 10 ? [mid(k - 5), rim] : k === 10 ? [rim, rim] : [lo, rim];
+  return `left:${pc(x)};top:${pc(y)}`;
+}
+function gauges() {                       // read from the stones as shown, not the battle (which runs ahead of the events still playing)
+  const cells = $$('#slab .cell'); if (cells.length < 25) return;
+  const has = cells.map(el => el.classList.contains('sealed') ? 's' : el.firstElementChild && el.firstElementChild.classList.contains('card') ? 'c' : '');
+  $$('.gauge').forEach(g => {
+    const l = BT.LINES[+g.dataset.k], sealed = l.some(i => has[i] === 's'), n = l.filter(i => has[i] === 'c').length;
+    g.className = 'gauge' + (sealed ? ' shut' : n >= 4 ? ' hot' : n === 3 ? ' open' : '');
+    g.textContent = !sealed && n >= 3 ? n : '';
+  });
 }
 function statuses(S) {
   const o = [];
@@ -322,15 +343,15 @@ function sync(deal) {
   const H = B.sides[0], F = B.sides[1], mine = B.turn === 0 && !G.busy && B.over < 0, k = BT.SKILLS[H.skill];
   setBar($('#hbar .bar'), H.hp, H.max); setBar($('#fbar .bar'), F.hp, F.max);
   $('#hst').innerHTML = statuses(H); $('#fst').innerHTML = statuses(F);
-  $('#pips').innerHTML = Array.from({ length: BT.RES_MAX }, (_, i) => `<i class="${i < H.res ? 'on' : ''} ${i === k.cost - 1 ? 'cost' : ''}"></i>`).join('');
+  $('#pips').innerHTML = Array.from({ length: BT.RES_MAX }, (_, i) => `<i class="${i < H.res ? 'on' : ''} ${i < k.cost ? 'need' : ''} ${i === k.cost - 1 ? 'cost' : ''}"></i>`).join('');
   const see = H.perks.seer, fh = $('#fhand'); fh.classList.toggle('see', !!see);
   fh.innerHTML = F.hand.map(c => see ? cardHTML(c) : '<div class="card back"></div>').join('');
   const hand = $('#hand'), had = new Set($$('.card', hand).map(e => e.dataset.id));
   hand.className = `hand n${H.hand.length} ${mine ? '' : 'off'}`;
   hand.innerHTML = H.hand.map(c => cardHTML(c, (c.id === G.sel ? 'sel ' : '') + (deal || !had.has(String(c.id)) ? 'new' : ''))).join('');
-  const bs = $('#bskill'); bs.innerHTML = `${skillIcon(G.run.cls)}<span>${k.name}</span><u>${k.cost}</u>`; bs.disabled = !mine || !BT.canSkill(B); bs.classList.toggle('arm', G.aim); bs.classList.toggle('on', !bs.disabled);
+  const bs = $('#bskill'); bs.innerHTML = `<s style="transform:scaleY(${Math.min(1, H.res / k.cost)})"></s>${skillIcon(G.run.cls)}<span>${k.name}</span><u class="res">${k.cost}</u>`; bs.disabled = !mine || !BT.canSkill(B); bs.classList.toggle('arm', G.aim); bs.classList.toggle('on', !bs.disabled);
   const bp = $('#bpot'); bp.innerHTML = `<img src="${A}ui/potion_red.png" alt=""><span>Draught</span><u>${H.potions}</u>`; bp.disabled = !mine || H.potions <= 0 || H.hp >= H.max;
-  $('#bredraw').disabled = !mine || B.laid > 0;
+  $('#bredraw').disabled = !mine || !BT.canRedraw(B);
   $('#bend').disabled = !mine;
   $('#say').textContent = B.over >= 0 ? '' : G.aim ? 'Choose a card on the Slab' : mine ? (B.left > 0 ? `Lay ${B.left} card${B.left > 1 ? 's' : ''}` : 'No more cards this turn') : B.turn === 1 ? `${F.name.split(' ').slice(-1)[0]} is thinking…` : '';
   hints();
@@ -340,15 +361,36 @@ function hints() {
   const c = mine && G.sel != null ? B.sides[0].hand.find(x => x.id === G.sel) : null;
   $$('.cell').forEach(el => {
     const i = +el.dataset.c, h = $('.hint', el); if (h) h.remove();
-    el.classList.remove('can', 'hit', 'dud');
+    el.classList.remove('can', 'hit', 'dud', 'set');
     const cd = $('.card', el); if (cd) { cd.classList.toggle('pickable', G.aim && mine); cd.classList.toggle('mine', mine && !!B.undo && B.undo.cell === i); }
     if (!c || G.aim || !BT.canPlace(B, i)) return;
     const reads = BT.peek(B, c, i);
-    if (!reads.length) { el.classList.add('can'); return; }
+    if (!reads.length) {
+      el.classList.add('can');
+      const two = B.left >= 2 && pair(B, c, i);
+      if (two) { el.classList.add('set'); el.insertAdjacentHTML('beforeend', `<div class="hint two"><b>${two.dmg}</b><i>${short(two.e)}</i></div>`); }
+      return;
+    }
     const dmg = reads.reduce((s, x) => s + (x.hit ? x.hit.dmg : 0), 0), best = reads.reduce((a, x) => x.e.rank > a.e.rank ? x : a);
     el.classList.add(dmg ? 'hit' : 'dud');
     el.insertAdjacentHTML('beforeend', `<div class="hint"><b>${dmg || '–'}</b><i>${short(best.e)}${reads.length > 1 ? ' +' : ''}</i></div>`);
   });
+}
+/** The best blow `c` on stone `i` sets up for a second card from the hand, finishing a line of three there: { dmg, e } or null. */
+function pair(B, c, i) {
+  const H = B.sides[0]; let best = null;
+  for (const k of BT.LINES.keys()) {
+    const l = BT.LINES[k]; if (!l.includes(i) || l.some(x => B.board[x] && B.board[x].seal) || l.filter(x => B.board[x]).length !== 3) continue;
+    const j = l.find(x => x !== i && B.board[x] == null);
+    B.board[i] = c;
+    for (const d of H.hand) {
+      if (d === c) continue;
+      const reads = BT.peek(B, d, j), dmg = reads.reduce((s, x) => s + (x.hit ? x.hit.dmg : 0), 0);
+      if (dmg && (!best || dmg > best.dmg)) best = { dmg, e: reads.reduce((a, x) => !a || x.e.rank > a.rank ? x.e : a, null) };
+    }
+    B.board[i] = null;
+  }
+  return best;
 }
 /** A hand card can also be dragged onto a stone (a tap on the card, then on the stone, does the same). */
 let dragged = 0;
@@ -408,7 +450,7 @@ async function onTap(e) {
     return act(BT.useSkill(B), true);
   }
   if (t.closest('#bpot') && !$('#bpot').disabled) return act(BT.usePotion(B), true);
-  if (t.closest('#bredraw') && !$('#bredraw').disabled) { G.sel = null; return act(BT.redraw(B), true); }
+  if (t.closest('#bredraw') && !$('#bredraw').disabled) { G.sel = null; return act(BT.redraw(B), true); }   // a quick hand plays on; else the turn has passed
   if (t.closest('#bend') && !$('#bend').disabled) { G.sel = null; return act(BT.endTurn(B), true); }
 }
 /** Play what a move did; then the turn passes if nothing is left to lay, and the foe answers. */
@@ -430,8 +472,8 @@ async function foeTurn() {
   sync(); if (B.turn === 1) foeTurn();
 }
 
-function banner(h, p, cls, ms) {
-  const d = document.createElement('div'); d.className = 'banner ' + cls; d.innerHTML = `<h2>${h}</h2>${p ? `<p>${p}</p>` : ''}`;
+function banner(h, p, cls, ms, top = 50) {
+  const d = document.createElement('div'); d.className = 'banner ' + cls; d.innerHTML = `<h2>${h}</h2>${p ? `<p>${p}</p>` : ''}`; d.style.top = top + '%';
   $('.mid').appendChild(d);
   return wait(ms).then(() => d.remove());
 }
@@ -454,20 +496,22 @@ async function play(ev, foe) {
     if (!$('#slab')) return;
     switch (e.t) {
       case 'turn':
+        if (e.w === 1) $$('#slab .card.fresh').forEach(c => c.classList.remove('fresh'));
         if (e.w === 0 && B.over < 0) { sync(true); await banner('Your Turn', '', 'turn', 520); }
         break;
       case 'place':
         if (e.w === 1) { const b = $('#fhand .card'); if (b) b.remove(); await wait(120); }
-        setCell(e.cell, e.card, 'in'); sfx('place'); await wait(e.w === 1 ? 520 : 170);
+        else $$('#slab .card.fresh').forEach(c => c.classList.remove('fresh'));
+        setCell(e.cell, e.card, e.w === 1 ? 'in fresh' : 'in'); sfx('place'); await wait(e.w === 1 ? 520 : 170);
         break;
       case 'line': {
         const sc = !!e.hit;
         for (let i = 0; i < 5; i++) { const c = $(`.cell[data-c="${e.cells[i]}"] .card`); if (c) c.classList.add('lit', ...(sc ? [] : ['dull'])); sfx('tick', { rate: 1 + i * 0.12 + (sc ? 0 : -0.3) }); await wait(75); }
-        G.run.stats.lines += e.w === 0 && sc ? 1 : 0;
+        if (e.w === 0 && sc) { G.run.stats.lines++; if (e.hand.rank > (G.run.stats.hand || 0)) G.run.stats.hand = e.hand.rank; }
         const runes = sc ? e.hit.lv.map((l, s) => l ? `${SUITS[s].rune}${l > 1 ? ' ' + 'I'.repeat(l) : ''}` : '').filter(Boolean) : [];
         const sub = sc ? [`× ${e.hit.mult}`, e.combo ? 'Double line' : '', e.hit.mark ? 'Marked' : '', ...runes].filter(Boolean).join(' · ') : 'The line burns for nothing';
         if (sc) sfx(e.hand.rank >= 6 ? 'chord' : e.hand.rank >= 3 ? 'note2' : 'note');
-        await banner(e.hand.name, sub, `t${e.hand.rank} ${e.w === 1 ? 'foe' : ''}`, sc ? 620 + e.hand.rank * 40 : 420);
+        await banner(e.hand.name, sub, `t${e.hand.rank} ${e.w === 1 ? 'foe' : ''}`, sc ? 620 + e.hand.rank * 40 : 420, e.k < 5 ? (e.k <= 2 ? 79 : 21) : 50);
         if (sc) { bump(art[e.w], e.w === 0 ? 'lunge-u' : 'lunge-d'); sfx('swing'); await wait(150); }
         break; }
       case 'hurt':
@@ -515,7 +559,7 @@ async function finish() {
 async function spoils(sp) {
   const r = G.run;
   sfx(sp.ups.length ? 'levelup' : 'loot');
-  const lines = [chest(sp.picks ? 'rareOpen' : 'open', 'pop'), `<p style="text-align:center;font-size:1.7rem"><span class="gold">+ ${sp.gold} gold</span>${sp.potion ? ' · a Red Draught' : ''}</p>`];
+  const lines = [chest(sp.picks ? 'rareOpen' : 'open', 'pop'), `<p style="text-align:center;font-size:1.7rem"><span class="gold">+ ${sp.gold} gold</span>${sp.potion ? ' · a Red Draught' : ''}</p>${sp.fullBelt ? `<p class="dim" style="text-align:center">Your belt holds ${RUN.MAX_POTIONS} draughts; the spare one is sold.</p>` : ''}`];
   for (const l of sp.ups) lines.push(`<p style="text-align:center"><b class="good">Level ${l}.</b> +6 Life${l % 2 ? ', +1 Attack' : ''}, and your wounds close a little.</p>`);
   if (sp.picks && sp.picks.length && !sp.taken) {
     lines.push('<div class="rule"></div><p>Among the spoils. Take one:</p>');
@@ -539,7 +583,8 @@ function ending(won) {
       <tr><td>Reached</td><td>${won ? 'The end of the road' : `${ch.name}, stop ${r.row + 2}`}</td></tr>
       <tr><td>Foes felled</td><td>${r.stats.kills}</td></tr>
       <tr><td>Lines struck</td><td>${r.stats.lines}</td></tr>
-      <tr><td>Hardest blow</td><td>${r.stats.best}</td></tr></table></div>
+      <tr><td>Hardest blow</td><td>${r.stats.best}</td></tr>
+      ${r.stats.hand ? `<tr><td>Finest hand</td><td>${HANDS[r.stats.hand].name}</td></tr>` : ''}</table></div>
     <button class="btn big primary" data-a="again">New Journey</button><div style="height:1rem"></div><button class="btn" data-a="title">Title</button>`, 'end ' + (won ? 'won' : ''));
   G.run = null; save();
   app.firstChild.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return; sfx('ui_click'); if (a.dataset.a === 'again') pickClass(); else title(); };
