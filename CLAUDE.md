@@ -11,6 +11,7 @@ python3 tools/gather.py /path/to/hollowbound   # assets/ from a Hollowbound chec
 python3 tools/import.py /path/to/velscour      # the pedlar and the chests (assets/props) from a Velscour checkout
 python3 tools/cardkit/make_kit.py              # dist/aces-card-art-kit.zip: the card-art kit handed to an outside painter
 python3 tools/cardkit/to_game.py [return.zip]  # assets/cards/ from the kit's painted parts (placeholders for any not painted)
+python3 tools/icon.py                          # favicon, app icons and the link-preview card, cut from assets/ui/title.webp
 ```
 `window.ACES = { G, BT, RUN }` is the debug hook. Save: one localStorage entry, `aces_of_the_hollow_v1`.
 
