@@ -110,7 +110,7 @@ function help() {
     <p>When the rim is full, or you both pass in a row, the Slab is swept and <b>dealt anew</b>.</p>
     <p><b>Runes.</b> Three or more cards of one suit in a struck line wake its rune (three, four, five: one, two, three steps):</p>
     ${suits.map((s, i) => `<div class="suitrow"><i class="sd"><svg style="fill:var(--c${i})"><use href="#s${i}"/></svg></i><span><b>${SUITS[i].name} · ${s[0]}</b>: ${s[1]}</span></div>`).join('')}
-    <p>Choose a card and the rim tells you what it does: a bright stone strikes now, a dashed one strikes once a second card from your hand is laid on the far end of its line. A card laid first can be taken back with a tap.</p>
+    <p>The lit stones of the rim are where a card may go; what it would strike there is yours to read. A card laid first can be taken back with a tap.</p>
     <p><b>Your foe</b> has a plan of its own and a <b>skill</b> that comes round every few turns: the chips by its name say which, and when. Read its hand before you choose what to leave it.</p>
     <p>Laying cards and striking fills your <b>Resolve</b>; spend it on your calling's skill. <b>Redraw</b> throws your hand away for a new one and ends your turn (a Rogue plays on). A <b>Hollow</b> card, a joker, stands for whatever card serves the line best.</p>
     <p>Every fight is begun whole. Fall, and you rise at the roadside to fight that stop again; the foe keeps its bruises.</p>`, [{ t: 'Understood', v: 1, cls: 'primary' }]);
@@ -456,7 +456,6 @@ function sync(deal) {
 /** A traveller's first fights come with a word at the right moment, each said once (G.meta.tips): [id, when, done, text]. */
 const TIPS = [
   ['lay', B => true, B => B.laid > 0, 'Nine cards lie in the middle of the Slab. Tap a card in your hand, then a lit stone on the rim: your two cards must bring a line to five, and you strike with the hand it makes.'],
-  ['hint', B => $('.cell.hit, .cell.set'), B => G.sel == null, 'A dashed stone is the first of two: the number is the best blow this card can make there with another from your hand. A bright stone finishes its line at once.'],
   ['undo', B => B.pend != null, B => B.pend == null, 'Now lay the second card on the far end of that line. Changed your mind? Tap the first card to take it back.'],
   ['foe', B => B.round >= 2, B => B.turn !== 0, 'Your foe\'s hand lies open beside its name. Before you strike, see what your cards would leave it: every card you lay stands in the lines that cross it.'],
   ['fsk', B => { const n = BT.nextFoeSkill(B); return n && n.in === 1; }, B => B.turn !== 0, B => `Its skill comes on its next turn: ${BT.FOE_SKILLS[BT.nextFoeSkill(B).id].name}. Tap the chip by its name to read what it does.`],
@@ -475,40 +474,14 @@ function coach(mine) {
   app.firstChild.appendChild(el); tipOn = { el, done: t[2] };
   setTimeout(() => { if (tipOn && tipOn.el === el) { el.classList.add('out'); setTimeout(off, 400); } }, 9000);
 }
+/** Mark the stones a card may be laid on now. What a card would strike there is for the player to read off the Slab: nothing is foretold. */
 function hints() {
   const B = G.B, mine = B.turn === 0 && !G.busy && B.over < 0;
-  const c = mine && G.sel != null ? B.sides[0].hand.find(x => x.id === G.sel) : null;
   $$('.cell').forEach(el => {
-    const i = +el.dataset.c, h = $('.hint', el); if (h) h.remove();
-    el.classList.remove('can', 'hit', 'dud', 'set');
+    const i = +el.dataset.c;
     const cd = $('.card', el); if (cd) { cd.classList.toggle('pickable', G.aim && mine); cd.classList.toggle('mine', mine && B.pend === i); }
-    if (!mine || G.aim || !BT.canPlace(B, i)) return;
-    if (!c) { el.classList.add('can'); return; }
-    const reads = BT.peek(B, [{ card: c, cell: i }]);
-    if (!reads.length) {
-      const two = pair(B, c, i); if (!two) return;
-      el.classList.add('can', 'set'); el.insertAdjacentHTML('beforeend', `<div class="hint two"><b>${two.dmg || '–'}</b><i>${short(two.e)}</i></div>`);
-      return;
-    }
-    const dmg = reads.reduce((s, x) => s + (x.hit ? x.hit.dmg : 0), 0), best = reads.reduce((a, x) => x.e.rank > a.e.rank ? x : a);
-    el.classList.add(dmg ? 'hit' : 'dud');
-    el.insertAdjacentHTML('beforeend', `<div class="hint"><b>${dmg || '–'}</b><i>${short(best.e)}${reads.length > 1 ? ' +' : ''}</i></div>`);
+    el.classList.toggle('can', mine && !G.aim && BT.canPlace(B, i));
   });
-}
-/** The best blow `c` on stone `i` makes with a second card from the hand on the far end of a line through it: { dmg, e } or null. */
-function pair(B, c, i) {
-  const H = B.sides[0]; let best = null;
-  for (const l of BT.LINES) {
-    if (!l.includes(i) || l.some(x => B.board[x] && B.board[x].seal)) continue;
-    const free = l.filter(x => B.board[x] == null); if (free.length !== 2) continue;
-    const j = free.find(x => x !== i);
-    for (const d of H.hand) {
-      if (d === c) continue;
-      const reads = BT.peek(B, [{ card: c, cell: i }, { card: d, cell: j }]), dmg = reads.reduce((s, x) => s + (x.hit ? x.hit.dmg : 0), 0);
-      if (!best || dmg > best.dmg) best = { dmg, e: reads.reduce((a, x) => !a || x.e.rank > a.rank ? x.e : a, null) };
-    }
-  }
-  return best;
 }
 /** A hand card can also be dragged onto a stone (a tap on the card, then on the stone, does the same). */
 let dragged = 0;
@@ -542,8 +515,6 @@ function dragging(hand) {
   const scr = app.firstChild;
   scr.addEventListener('pointermove', move); scr.addEventListener('pointerup', up); scr.addEventListener('pointercancel', up);
 }
-const SHORT = { none: 'Nothing', pair: 'Pair', twopair: 'Two Pair', three: 'Three', straight: 'Straight', flush: 'Flush', full: 'Full House', four: 'Four', sflush: 'Str. Flush', five: 'Five', royal: 'Royal' };
-const short = e => SHORT[e.id];
 
 async function onTap(e) {
   const B = G.B, t = e.target;
