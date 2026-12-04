@@ -616,15 +616,45 @@ class Deck:
         bw = round(W * B['pip'])
         court = load_part(f'court_{suit}_{rk}') if rk in 'jqk' else None
         if court is not None:
-            big = cover(court, round(W * .62), round(H * .5), .5, .15)
-            ImageDraw.Draw(big).rectangle([0, 0, big.width - 1, big.height - 1], outline=col, width=max(2, round(W * .02)))
+            big = self.medallion(court, suit, round(W * B['medal']))
         elif rk in 'jqk':
             big = solid(crown(rk, round(W * B['crown'])), col)
         else:
             a = load_part(f'ace_{suit}', key=True) if rk == 'a' else None
             big = contain(a, bw, round(bw * 1.15)) if a is not None else solid(glyph(S['symbol'], bw, round(bw * 1.15)), col)
-        put(card, big, (W - big.width) / 2, H * B['mid'] - big.height / 2)
+        put(card, big, (W - big.width) / 2, H * (B['mid'] + (.025 if court is not None else 0)) - big.height / 2)
         return self.finish(card)
+
+
+MEDAL = {'blades': (.5, .6, 1.5), 'embers': (.5, .42, 1.45), 'tides': (.5, .47, 1.75), 'graves': (.5, .43, 1.3)}
+
+
+def _medallion(self, court, suit, w):
+    """A court figure for the Slab's small card, set in a frame of its suit's shape as an ace's emblem is: a dark metal
+    rim, a thin gold line inside it, and the portrait's head and shoulders within. MEDAL says where the face sits in the
+    shape (x, y as fractions of it) and how wide the whole portrait is against it."""
+    S = SUIT[suit]
+    m = glyph(S['symbol'], round(w * 1.2), round(w * 1.12))             # as tall as the others, however narrow (a diamond)
+    fx, fy, z = MEDAL[suit]
+    k = m.width * z / court.width
+    art = court.convert('RGB').resize((round(court.width * k), round(court.height * k)), LANCZOS)
+    pic = Image.new('RGB', m.size, art.getpixel((2, 2)))
+    pic.paste(art, (round(m.width * fx - art.width * B_FACE[0]), round(m.height * fy - art.height * B_FACE[1])))
+    shrink = lambda f: m.filter(ImageFilter.MinFilter(2 * max(1, round(w * f)) + 1)).filter(ImageFilter.GaussianBlur(w * .004))
+    rim = mix(rgb(S['color']), (20, 18, 22), .55)
+    out = solid(m, rim)
+    put(out, solid(shrink(.028), rgb(L['court']['gold'])), 0, 0)
+    inner = shrink(.042)
+    shade = Image.new('L', m.size, 0)                      # a soft shadow inside the rim, so the picture sits in it
+    shade.paste(inner, (0, 0)); shade = ImageChops.subtract(inner, shrink(.075).filter(ImageFilter.GaussianBlur(w * .03)))
+    pic = pic.convert('RGBA'); pic.putalpha(inner)
+    put(out, pic, 0, 0)
+    put(out, solid(shade, (30, 20, 10, 110)), 0, 0)
+    return out
+
+
+B_FACE = (.5, .2)                                           # where a court portrait's face is, as fractions of the part
+Deck.medallion = _medallion
 
 
 def crown(rk, w):
@@ -648,7 +678,7 @@ def crown(rk, w):
     return m.resize((w, max(1, round(m.height * w / m.width))), LANCZOS)
 
 
-BOARD = {'width': 11.6, 'height': 13, 'rank_cap': .24, 'rank_w': .5, 'left': .07, 'top': .06, 'sigil': .21, 'pip': .5, 'crown': .64,
+BOARD = {'width': 11.6, 'height': 13, 'rank_cap': .24, 'rank_w': .5, 'left': .07, 'top': .06, 'sigil': .21, 'pip': .5, 'crown': .64, 'medal': .57,
          'right': .08, 'mid': .66, 'face': '#fbfaf6',
          'ink': {'blades': '#17171c', 'embers': '#c8141c', 'tides': '#c8141c', 'graves': '#17171c'}}
 
