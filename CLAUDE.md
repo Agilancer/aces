@@ -18,7 +18,8 @@ python3 tools/icon.py                          # favicon, app icons and the link
 ## The game
 You and a foe share one deck and a 5 x 5 Slab laid with green baize. Each round nine cards are dealt face up on its middle 3 x 3;
 cards are laid only on the sixteen stones of the rim. A turn is one strike: lay the two cards (or the one) that bring a row, column
-or long diagonal to five, and strike with that poker hand (Attack x the hand). Cards stay, so each also stands in the lines crossing
+or long diagonal to five (two cards of one turn lie across the Slab from each other, on the two ends of a line through the
+middle: never side by side along an edge), and strike with that poker hand (Attack x the hand). Cards stay, so each also stands in the lines crossing
 it; when the rim is full, or both pass in a row, the Slab is swept and dealt anew. Both hands lie open. Three or more of a suit in a
 struck line wake its rune (Blades rend, Embers burn, Tides chill, Graves leech). A Hollow card is wild. The road is linear: five
 lands of twelve numbered stops on a winding map (fights, a champion, shrine, pedlar, camp, the land's lord), each foe stronger than
