@@ -1,0 +1,1 @@
+Import the included deck PNGs directly, or rebuild with the bundled cardkit.py and layout.json. The renderer blends court portraits into the card stock. The layout moves corner indices clear of the engraved flourishes. The Jack of Embers now carries a hanging brass lantern.
