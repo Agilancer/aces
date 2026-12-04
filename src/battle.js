@@ -173,15 +173,15 @@ function foeSkill(B, w, id, ev) {
 const full = (B, k) => LINES[k].every(i => isCard(B.board[i]));
 const gaps = (B, k) => LINES[k].filter(i => B.board[i] == null);
 const shut = (B, k) => LINES[k].some(i => B.board[i] && B.board[i].seal);
-/** May a card be laid on `cell` now? Only on a free rim stone, and only where it finishes a line of five, or is the first of two that will. */
+/** May a card be laid on `cell` now? Only on a free rim stone, and only where it finishes a line of five, or is the first of two that will: two cards of one turn lie across the Slab from each other (the ends of a row, column or diagonal through the middle). */
 export function canPlace(B, cell) {
   if (B.over >= 0 || B.left <= 0 || B.strikes <= 0 || !isRim(cell) || B.board[cell] != null) return false;
   const S = B.sides[B.turn];
   for (const k of LINES_OF[cell]) {
     if (shut(B, k)) continue;
     const g = gaps(B, k).length;                            // counting this stone
-    if (g === 1 && (B.pend == null || LINES[k].includes(B.pend))) return true;
-    if (g === 2 && B.pend == null && B.left >= 2 && S.hand.length >= 2) return true;
+    if (g === 1 && (B.pend == null || (!isRimLine(k) && LINES[k].includes(B.pend)))) return true;
+    if (g === 2 && !isRimLine(k) && B.pend == null && B.left >= 2 && S.hand.length >= 2) return true;   // a pair goes on the two ends of a line, across the Slab: never side by side along one edge
   }
   return false;
 }
@@ -320,9 +320,9 @@ export function moves(B, w, pend = null) {
   for (let k = 0; k < LINES.length; k++) {
     if (shut(B, k)) continue;
     const g = gaps(B, k);
-    if (pend != null && !LINES[k].includes(pend)) continue;
+    if (pend != null && (isRimLine(k) || !LINES[k].includes(pend))) continue;
     if (g.length === 1) for (const a of uniq) add([{ card: a, cell: g[0] }]);
-    else if (g.length === 2 && pend == null && S.hand.length >= 2) for (const a of uniq) for (const b of S.hand) { if (b !== a) add([{ card: a, cell: g[0] }, { card: b, cell: g[1] }]); }
+    else if (g.length === 2 && !isRimLine(k) && pend == null && S.hand.length >= 2) for (const a of uniq) for (const b of S.hand) { if (b !== a) add([{ card: a, cell: g[0] }, { card: b, cell: g[1] }]); }
   }
   return out;
 }

@@ -104,7 +104,7 @@ function help() {
   const suits = [['Rend', 'the blow lands a quarter harder for each step.'], ['Burn', 'the struck one burns at the start of its next three turns.'], ['Chill', 'the struck one\'s next blow lands a quarter lighter (half, at two steps). A Tides flush freezes a whole turn.'], ['Leech', 'you mend a quarter of the blow for each step.']];
   return modal('How to Play', `
     <p>You and your foe share one deck and one <b>Slab</b> of twenty-five stones. Each round, <b>nine cards</b> are dealt face up on the middle of it. Both hands lie open.</p>
-    <p>Cards are laid only on the <b>rim</b>. Your turn is one strike: lay the <b>two cards</b> (or the one) that bring a <b>row, column or long diagonal</b> to five. The line is read as a poker hand and you strike with it: your Attack times the hand.</p>
+    <p>Cards are laid only on the <b>rim</b>. Your turn is one strike: lay the <b>two cards</b> (or the one) that bring a <b>row, column or long diagonal</b> to five. Two cards go <b>across from each other</b>, on the two ends of a line: never side by side along one edge. The line is read as a poker hand and you strike with it: your Attack times the hand.</p>
     <table class="tbl">${HANDS.slice(1).map(h => `<tr><td>${h.name}</td><td>× ${h.mult}</td></tr>`).join('')}</table>
     <p>Cards stay where they lie, so each one also stands in the lines that cross it: the four lines along the rim fill up as you both play. Cards that finish <b>two lines at once</b> strike with both, each half again as hard. A line that reads as nothing strikes nothing, but it is spent all the same: spoil the line your foe wanted.</p>
     <p>When the rim is full, or you both pass in a row, the Slab is swept and <b>dealt anew</b>.</p>
@@ -438,7 +438,7 @@ function sync(deal) {
 }
 /** A traveller's first fights come with a word at the right moment, each said once (G.meta.tips): [id, when, done, text]. */
 const TIPS = [
-  ['lay', B => true, B => B.laid > 0, 'Nine cards lie in the middle of the Slab. Tap a card in your hand, then a lit stone on the rim: your two cards must bring a line to five, and you strike with the hand it makes.'],
+  ['lay', B => true, B => B.laid > 0, 'Nine cards lie in the middle of the Slab. Tap a card in your hand, then a lit stone on the rim: your two cards go across from each other, on the two ends of a line, to bring it to five, and you strike with the hand it makes.'],
   ['undo', B => B.pend != null, B => B.pend == null, 'Now lay the second card on the far end of that line. Changed your mind? Tap the first card to take it back.'],
   ['foe', B => B.round >= 2, B => B.turn !== 0, 'Your foe\'s hand lies open beside its name. Before you strike, see what your cards would leave it: every card you lay stands in the lines that cross it.'],
   ['fsk', B => { const n = BT.nextFoeSkill(B); return n && n.in === 1; }, B => B.turn !== 0, B => `Its skill comes on its next turn: ${BT.FOE_SKILLS[BT.nextFoeSkill(B).id].name}. Tap the chip by its name to read what it does.`],
@@ -514,7 +514,7 @@ async function onTap(e) {
     if (G.aim) { if (!BT.isCard(B.board[i])) { G.aim = false; return sync(); } G.aim = false; return act(BT.useSkill(B, i), true); }
     if (B.pend === i) { BT.takeBack(B); setCell(i, null); sfx('ui_close'); return sync(); }
     if (!BT.canPlace(B, i)) {
-      if (B.board[i] == null) toast(B.strikes <= 0 || B.left <= 0 ? 'Your strike is made' : !BT.isRim(i) ? 'Cards are laid on the rim' : B.pend != null ? 'The second card must finish a line with the first' : 'A card there finishes no line this turn');
+      if (B.board[i] == null) toast(B.strikes <= 0 || B.left <= 0 ? 'Your strike is made' : !BT.isRim(i) ? 'Cards are laid on the rim' : B.pend != null ? 'The second card goes across from the first' : 'A card there finishes no line this turn');
       return;
     }
     if (G.sel == null) { if (B.sides[0].hand.length) toast('Choose a card from your hand first'); return; }
