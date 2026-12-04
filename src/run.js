@@ -61,7 +61,7 @@ function mkFoe(run, kind, r, row, avoid, last) {
   return { idx, kind, name: art.name, hp, max: hp, atk, armor, handSize, cunning, traits, perks, L, style, ai: st.ai, skills: st.skills, every: st.every };
 }
 /** How foes grow down the road: life and Attack at the first stop and what each stop adds; what a champion and a lord multiply life by. */
-export const FOE = { hp0: 70, hp1: 6.5, atk0: 3.5, atk1: 0.2, elite: 1.3, boss: 1.6 };
+export const FOE = { hp0: 70, hp1: 6.5, atk0: 3.3, atk1: 0.18, elite: 1.25, boss: 1.45 };
 
 export function genChapter(run) {
   const r = R(run), used = []; let last = null;

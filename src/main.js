@@ -103,15 +103,15 @@ function title() {
 function help() {
   const suits = [['Rend', 'the blow lands a quarter harder for each step.'], ['Burn', 'the struck one burns at the start of its next three turns.'], ['Chill', 'the struck one\'s next blow lands a quarter lighter (half, at two steps). A Tides flush freezes a whole turn.'], ['Leech', 'you mend a quarter of the blow for each step.']];
   return modal('How to Play', `
-    <p>You and your foe share one deck and one <b>Slab</b> of twenty-five stones. Each round, <b>nine cards</b> are dealt face up on the middle of it. Both hands lie open.</p>
-    <p>Cards are laid only on the <b>rim</b>. Your turn is one strike: lay the <b>two cards</b> (or the one) that bring a <b>row, column or long diagonal</b> to five. Two cards go <b>across from each other</b>, on the two ends of a line: never side by side along one edge. The line is read as a poker hand and you strike with it: your Attack times the hand.</p>
+    <p>You and your foe share one deck and one <b>Slab</b> of twenty-five stones. Each round, <b>nine cards</b> are dealt face up on the middle of it. Your foe's hand lies <b>face down</b>: you see only how many cards it holds.</p>
+    <p>Cards are laid only on the <b>rim</b>. Your turn is one strike, and always <b>two cards</b>, never one: they go <b>across the Slab from each other</b>, on the two ends of a <b>row, column or long diagonal</b> through the middle, and bring it to five. The line is read as a poker hand and you strike with it: your Attack times the hand.</p>
     <table class="tbl">${HANDS.slice(1).map(h => `<tr><td>${h.name}</td><td>× ${h.mult}</td></tr>`).join('')}</table>
-    <p>Cards stay where they lie, so each one also stands in the lines that cross it: the four lines along the rim fill up as you both play. Cards that finish <b>two lines at once</b> strike with both, each half again as hard. A line that reads as nothing strikes nothing, but it is spent all the same: spoil the line your foe wanted.</p>
+    <p>Cards stay where they lie, so each one also stands in the lines that cross it: the four lines along the rim fill up as you both play, and when one of your two cards finishes one, it strikes too, with the line across, once both are down. Cards that finish <b>two lines at once</b> strike with both, each half again as hard. A line that reads as nothing strikes nothing, but it is spent all the same: spoil the line your foe wanted.</p>
     <p>When the rim is full, or you both pass in a row, the Slab is swept and <b>dealt anew</b>.</p>
     <p><b>Runes.</b> Three or more cards of one suit in a struck line wake its rune (three, four, five: one, two, three steps):</p>
     ${suits.map((s, i) => `<div class="suitrow"><i class="sd"><svg style="fill:var(--c${i})"><use href="#s${i}"/></svg></i><span><b>${SUITS[i].name} · ${s[0]}</b>: ${s[1]}</span></div>`).join('')}
     <p>The lit stones of the rim are where a card may go; what it would strike there is yours to read. A card laid first can be taken back with a tap.</p>
-    <p><b>Your foe</b> has a plan of its own and a <b>skill</b> that comes round every few turns: the chips by its name say which, and when. Read its hand before you choose what to leave it.</p>
+    <p><b>Your foe</b> has a plan of its own and a <b>skill</b> that comes round every few turns: the chips by its name say which, and when. Mind the lines along the rim: whoever lays a line's last card strikes with it.</p>
     <p>Laying cards and striking fills your <b>Resolve</b>; spend it on your calling's skill. <b>Redraw</b> throws your hand away for a new one and ends your turn (a Rogue plays on). A <b>Hollow</b> card, a joker, stands for whatever card serves the line best.</p>
     <p>Every fight is begun whole. Fall, and you rise at the roadside to fight that stop again; the foe keeps its bruises.</p>`, [{ t: 'Understood', v: 1, cls: 'primary' }]);
 }
@@ -421,7 +421,7 @@ function sync(deal) {
   setBar($('#hbar .bar'), H.hp, H.max); setBar($('#fbar .bar'), F.hp, F.max);
   $('#hst').innerHTML = statuses(H); $('#fst').innerHTML = statuses(F);
   $('#pips').innerHTML = Array.from({ length: BT.RES_MAX }, (_, i) => `<i class="${i < H.res ? 'on' : ''} ${i < k.cost ? 'need' : ''} ${i === k.cost - 1 ? 'cost' : ''}"></i>`).join('');
-  $('#fhand').innerHTML = F.hand.map(c => cardHTML(c, '', true)).join('');
+  $('#fhand').innerHTML = F.hand.map(() => BACK).join('');            // the foe's hand is face down: only how many
   const nx = BT.nextFoeSkill(B), fsk = $('#fsk');
   if (nx) { fsk.dataset.fsk = nx.id; fsk.classList.toggle('soon', nx.in === 1); fsk.innerHTML = `${BT.FOE_SKILLS[nx.id].name} <i>${nx.in === 1 ? 'next turn' : 'in ' + nx.in}</i>`; } else fsk.hidden = true;
   $('.top .where').textContent = `Stop ${stopNo(G.run, G.run.row + 1)} · Round ${B.deal}`;
@@ -432,15 +432,15 @@ function sync(deal) {
   const bp = $('#bpot'); bp.innerHTML = `<img src="${A}ui/potion_red.png" alt=""><span>Draught</span><u>${H.potions}</u>`; bp.disabled = !mine || H.potions <= 0 || H.hp >= H.max;
   $('#bredraw').disabled = !mine || !BT.canRedraw(B);
   $('#bend').disabled = !mine; $('#bend').textContent = B.struck ? 'End Turn' : 'Pass';
-  $('#say').textContent = B.over >= 0 ? '' : G.aim ? 'Choose a card on the Slab' : mine ? (B.pend != null ? 'Now the card that finishes the line' : B.strikes <= 0 ? 'Your strike is made' : !BT.hasMove(B) ? 'No line to finish: pass or redraw' : B.struck ? 'Strike again' : 'Finish a line of five') : B.turn === 1 ? `${F.name.split(' ').slice(-1)[0]} is thinking…` : '';
+  $('#say').textContent = B.over >= 0 ? '' : G.aim ? 'Choose a card on the Slab' : mine ? (B.pend != null ? 'Now the card across the Slab' : B.strikes <= 0 ? 'Your strike is made' : !BT.hasMove(B) ? (H.hand.length < 2 ? 'A turn lays two cards: pass or redraw' : 'No pair of stones lies open: pass') : B.struck ? 'Strike again' : 'Lay two cards across the Slab') : B.turn === 1 ? `${F.name.split(' ').slice(-1)[0]} is thinking…` : '';
   hints();
   coach(mine);
 }
 /** A traveller's first fights come with a word at the right moment, each said once (G.meta.tips): [id, when, done, text]. */
 const TIPS = [
-  ['lay', B => true, B => B.laid > 0, 'Nine cards lie in the middle of the Slab. Tap a card in your hand, then a lit stone on the rim: your two cards go across from each other, on the two ends of a line, to bring it to five, and you strike with the hand it makes.'],
+  ['lay', B => true, B => B.laid > 0, 'Nine cards lie in the middle of the Slab. Every turn you lay two cards on the rim, across from each other: on the two ends of a row, column or diagonal through the middle, to bring it to five, and you strike with the hand it makes. Tap a card in your hand, then a lit stone.'],
   ['undo', B => B.pend != null, B => B.pend == null, 'Now lay the second card on the far end of that line. Changed your mind? Tap the first card to take it back.'],
-  ['foe', B => B.round >= 2, B => B.turn !== 0, 'Your foe\'s hand lies open beside its name. Before you strike, see what your cards would leave it: every card you lay stands in the lines that cross it.'],
+  ['foe', B => B.round >= 2, B => B.turn !== 0, 'Your foe\'s hand lies face down beside its name. Every card you lay also stands in a line along the rim, and whoever lays a line\'s last card strikes with it: see what yours would leave it.'],
   ['fsk', B => { const n = BT.nextFoeSkill(B); return n && n.in === 1; }, B => B.turn !== 0, B => `Its skill comes on its next turn: ${BT.FOE_SKILLS[BT.nextFoeSkill(B).id].name}. Tap the chip by its name to read what it does.`],
   ['skill', B => BT.canSkill(B), B => !BT.canSkill(B), B => `${BT.SKILLS[B.sides[0].skill].name} is ready: tap it to spend your Resolve.`],
 ];
@@ -514,7 +514,7 @@ async function onTap(e) {
     if (G.aim) { if (!BT.isCard(B.board[i])) { G.aim = false; return sync(); } G.aim = false; return act(BT.useSkill(B, i), true); }
     if (B.pend === i) { BT.takeBack(B); setCell(i, null); sfx('ui_close'); return sync(); }
     if (!BT.canPlace(B, i)) {
-      if (B.board[i] == null) toast(B.strikes <= 0 || B.left <= 0 ? 'Your strike is made' : !BT.isRim(i) ? 'Cards are laid on the rim' : B.pend != null ? 'The second card goes across from the first' : 'A card there finishes no line this turn');
+      if (B.board[i] == null) toast(B.strikes <= 0 || B.left <= 0 ? 'Your strike is made' : !BT.isRim(i) ? 'Cards are laid on the rim' : B.pend != null ? 'The second card goes across from the first' : B.sides[0].hand.length < 2 ? 'A turn lays two cards' : 'The stone across from it is taken');
       return;
     }
     if (G.sel == null) { if (B.sides[0].hand.length) toast('Choose a card from your hand first'); return; }
@@ -584,7 +584,8 @@ async function play(ev, foe) {
         if (e.w === 0 && B.over < 0) { sync(true); await banner('Your Turn', '', 'turn', 520); }
         break;
       case 'place':
-        if (e.w === 1) { const b = $(`#fhand .card[data-id="${e.card.id}"]`); if (b) { b.classList.add('sel'); await wait(260); b.remove(); } await wait(120); }
+        // the foe's card leaves its hand as a back, and is seen only as it lands
+        if (e.w === 1) { const b = $$('#fhand .card')[e.hi]; if (b) { b.classList.add('sel'); await wait(260); b.remove(); } await wait(120); }
         else $$('#slab .card.fresh').forEach(c => c.classList.remove('fresh'));
         setCell(e.cell, e.card, e.w === 1 ? 'in fresh' : 'in'); sfx('place'); await wait(e.w === 1 ? 520 : 170);
         break;
