@@ -418,7 +418,8 @@ function statuses(S) {
 function sync(deal) {
   const B = G.B; if (!B || !$('#hand')) return;
   const H = B.sides[0], F = B.sides[1], mine = B.turn === 0 && !G.busy && B.over < 0, k = BT.SKILLS[H.skill];
-  setBar($('#hbar .bar'), H.hp, H.max); setBar($('#fbar .bar'), F.hp, F.max);
+  // while a move plays, its 'hurt' and 'heal' events move the bars: the battle already holds where they will end
+  if (!G.busy) { setBar($('#hbar .bar'), H.hp, H.max); setBar($('#fbar .bar'), F.hp, F.max); }
   $('#hst').innerHTML = statuses(H); $('#fst').innerHTML = statuses(F);
   $('#pips').innerHTML = Array.from({ length: BT.RES_MAX }, (_, i) => `<i class="${i < H.res ? 'on' : ''} ${i < k.cost ? 'need' : ''} ${i === k.cost - 1 ? 'cost' : ''}"></i>`).join('');
   $('#fhand').innerHTML = F.hand.map(c => cardHTML(c, '', true)).join('');
