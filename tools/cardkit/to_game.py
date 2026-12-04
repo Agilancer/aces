@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lay the deck out and put it in the game: assets/cards/<id>.webp (whole cards: the hand, the title, the backs) and
 assets/cards/board/<id>.webp (as the Slab shows them).
-   python3 tools/cardkit/to_game.py                               the kit's placeholders (parts/ is empty in the repo)
+   python3 tools/cardkit/to_game.py                               the painted parts kept in tools/cardkit/painted/
    python3 tools/cardkit/to_game.py aces-card-art-return.zip      the painted parts that came back (or an unpacked kit folder)
 Only image files are taken from what came back, by name, into parts/ and overrides/ of a scratch copy of kit/; nothing
 in it is run. The layout is the repo's kit/layout.json."""
@@ -30,8 +30,8 @@ with tempfile.TemporaryDirectory() as t:
         for f in (tmp / d).iterdir():
             if f.suffix.lower() in EXTS:
                 f.unlink()
-    if len(sys.argv) > 1:
-        src = Path(sys.argv[1])
+    src = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / 'painted'
+    if src.exists():
         if src.is_dir():
             for f in src.rglob('*'):
                 if f.is_file():

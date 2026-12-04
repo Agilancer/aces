@@ -464,6 +464,17 @@ class Deck:
             panel.paste(top, (0, 0)); panel.paste(top.rotate(180), (0, ph - hh))
         else:
             panel = cover(art, pw, ph, .5, .3) if art is not None else self.court_placeholder(suit, rk, pw, ph)
+        if art is not None:
+            # a painted portrait has its own parchment ground: fade it into the card's stock, clear of the index corners,
+            # with no frame around it
+            half = Image.new('L', (pw, ph // 2))
+            ImageDraw.Draw(half).ellipse((pw * .065, ph * .018, pw * .935, ph * .82), fill=255)
+            half = half.filter(ImageFilter.GaussianBlur(max(1, pw * .045)))
+            mask = Image.new('L', panel.size)
+            mask.paste(half, (0, 0)); mask.paste(half.rotate(180), (0, ph - half.height))
+            panel.putalpha(ImageChops.multiply(panel.getchannel('A'), mask))
+            put(card, panel, x0, y0)
+            return
         put(card, panel, x0, y0)
         d = ImageDraw.Draw(card)
         if C['style'] == 'double':

@@ -7,10 +7,10 @@
     { "id": "tides", "name": "Tides", "standard": "diamonds", "symbol": "diamond", "emblem": "tides", "color": "#176aa6", "rune": "Chill" },
     { "id": "graves", "name": "Graves", "standard": "clubs", "symbol": "club", "emblem": "graves", "color": "#6d2c9c", "rune": "Leech" }
   ],
-  "index": { "left": 0.035, "top": 0.034, "column": 0.17, "rank_cap": 0.08, "symbol": 0.115, "emblem": 0.068, "gap": 0.011, "show_emblem": true, "symbol_style": "flat" },
-  "pips": { "columns": [0.315, 0.5, 0.685], "top": 0.205, "bottom": 0.795, "size": 0.15, "style": "painted" },
+  "index": { "left": 0.103, "top": 0.092, "column": 0.138, "rank_cap": 0.08, "symbol": 0.095, "emblem": 0.068, "gap": 0.011, "show_emblem": true, "symbol_style": "flat" },
+  "pips": { "columns": [0.354, 0.5, 0.646], "top": 0.205, "bottom": 0.795, "size": 0.135, "style": "painted" },
   "ace": { "size": 0.64 },
-  "court": { "style": "double", "left": 0.225, "right": 0.775, "top": 0.05, "bottom": 0.95, "pip": 0.075, "pip_inset": 0.014, "gold": "#b8892f" },
+  "court": { "style": "double", "left": 0.185, "right": 0.815, "top": 0.05, "bottom": 0.95, "pip": 0.075, "pip_inset": 0.014, "gold": "#b8892f" },
   "joker": { "label": "JOKER", "cap": 0.04, "gap": 0.01, "emblem": 0, "big_color": "#f0cf7a", "little_color": "#ddd6ea" },
   "back": { "force_symmetry": false },
   "chapters": ["road", "barrow", "keep", "depths", "castle"]
