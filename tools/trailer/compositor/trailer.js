@@ -304,7 +304,7 @@ const line2 = (str, t, t0, t1, y = SUPY2[1], o = {}) => { if (t < t0 || t > t1 +
 function dmgNum(t, t0, x, y, str, { size = 160, col = 'rgba(255,60,20,.95)', sign = '−', life = 1.3 } = {}) {
   const d = t - t0; if (d < 0 || d > life || !str) return;
   const sc = lerp(1.5, 1, E.out5(clamp(d / .16))), hw = textW(sign + str, size, 900, 0) / 2 * sc;
-  text(sign + str, clamp(x, 70 + hw, W - 70 - hw), y - 60 * E.out2(clamp(d / 1.3)), { size, weight: 900, fill: 'gold', track: 0, alpha: 1 - seg(t, t0 + life * .62, t0 + life), scale: sc, glowCol: col, glowR: 46, maxW: 3000 });
+  text(sign + str, clamp(x, 105 + hw, W - 105 - hw), y - 60 * E.out2(clamp(d / 1.3)), { size, weight: 900, fill: 'gold', track: 0, alpha: 1 - seg(t, t0 + life * .62, t0 + life), scale: sc, glowCol: col, glowR: 46, maxW: 3000 });
 }
 /** The blow lands on the foe: light on its portrait, a ring, sparks; the number at the portrait's right edge, clear of the game's own words. */
 function foeHit(t, t0, c, cam, dmg, { col = '255,150,60', big = 1, L = lay(c), life = 1.3, dx = 0, dy = 0 } = {}) {
@@ -315,7 +315,7 @@ function foeHit(t, t0, c, cam, dmg, { col = '255,150,60', big = 1, L = lay(c), l
   ring(t, t0, x, y, { col, r0: 60, r1: 580 * big * Math.min(2, sc), dur: .55, w: 22 });
   sparks(t, t0, x, y, { col: `rgba(${col},1)`, n: 70, v: 1500 * big, seed: 70 + Math.round(t0 * 10) % 13 });
   const ns = 140 * Math.min(1.6, Math.sqrt(sc)), half = textW('−' + dmg, ns, 900, 0) / 2;
-  dmgNum(t, t0, clamp(x + dx, 70 + half, W - 70 - half), y + 45 * Math.min(2, sc) + dy, dmg, { size: ns, life });
+  dmgNum(t, t0, clamp(x + dx, 105 + half, W - 105 - half), y + 45 * Math.min(2, sc) + dy, dmg, { size: ns, life });
 }
 /** The hero is struck: the number by the hero's portrait. */
 function heroHit(t, t0, c, cam, dmg, L = lay(c)) {
@@ -496,8 +496,8 @@ function build() {
     const f = RM(K);
     HITS.push([6.79, 10, 9], [8.04, 14, 8], [tH, 28, 6]);
     clipCues(c, x => RMinv(K, x), 6.04, 10.54, { duck: false });
-    for (let k = 1; k <= 5; k++) cue(RMinv(K, evf(c, f => f.lit >= k)), 'tick', 2.2, 1 + k * .12);
-    cue(7.85, 'riser', 1.3, 1.4); cue(8.87, 'swell', .9); cue(8.87, 'shimmer', .5);
+    for (let k = 1; k <= 5; k++) cue(RMinv(K, evf(c, f => f.lit >= k)), 'tick', 4.5, 1 + k * .12);
+    cue(7.4, 'riser', 1.9, 1.3); cue(8.87, 'swell', .9); cue(8.87, 'shimmer', .5);
     cue(6.04, 'whoosh', .45, 1.3); cue(6.54, 'whoosh', .4, 1.4); cue(7.29, 'whoosh', .6, 1.5); cue(8.04, 'slam', .7); cue(tH, 'boom', .9);
     const hand0 = fxy(L.hand[0]), c10 = fxy(L.cells[10]), c12 = fxy(L.cells[12]), c14 = fxy(L.cells[14]);
     const F1 = camK(2.0, hand0[0] + .06, hand0[1]), F2 = camK(1.85, (c10[0] + c12[0]) / 2, c10[1]), F3 = camK(1.85, (c12[0] + c14[0]) / 2, c14[1]), F4a = camK(1.3, .5, c12[1]), F4b = camK(1.42, .5, c12[1]);
@@ -537,8 +537,8 @@ function build() {
       embers(t, { n: 60, seed: 21, speed: 1.2 });
       flash(t, 11.29, .3, '#fff0d0', .7);
       const vg = g.createLinearGradient(0, 0, 0, H); vg.addColorStop(0, 'rgba(0,0,0,.98)'); vg.addColorStop(.23, 'rgba(0,0,0,.96)'); vg.addColorStop(.31, 'rgba(0,0,0,0)'); vg.addColorStop(.7, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.85)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
-      sup('EVERY HAND', t, 10.54, 12.45, 300, { size: 118, from: 1.5, noblur: true });
-      sup('IS A WEAPON', t, 11.29, 12.45, 430, { size: 118, from: 1.5, glowCol: 'rgba(255,100,30,.9)' });
+      sup('EVERY HAND', t, 10.54, 12.45, 300, { size: 118, from: 1.15, noblur: true });
+      sup('IS A WEAPON', t, 11.29, 12.45, 430, { size: 118, from: 1.15, glowCol: 'rgba(255,100,30,.9)' });
       fill('#000', seg(t, 12.44, 12.54));
     });
   }
@@ -636,7 +636,7 @@ function build() {
     R.forEach(([c, ends, nm, ln], s) => {
       const a = 20.04 + s, e = evs(c), L = lay(c), su = SUITS2[s], cells = lineOf(...ends);
       const after = e.post > e.hit ? e.post : e.hit + 6;
-      const K = [[a, e.lit - 1], [a + .15, e.lit5], [a + .22, e.lit5 + 2], [a + .23, e.hit - 5], [a + .5, e.hit], [a + .7, after], [a + 1.04, after + 10]];
+      const K = [[a, e.lit - 1], [a + .15, e.lit5], [a + .22, e.lit5 + 2], [a + .23, e.hit - 5], [a + .494, e.hit - 2], [a + .5, e.hit], [a + .7, after], [a + 1.04, after + 10]];
       const f = RM(K), tH = a + .5, tL = a + .22;
       HITS.push([a, 12, 9], [tH, 22, 7]);
       cue(a + .15, SND[s], .9); cue(tL, 'whoosh', .5, 1.6); cue(tH, 'slam', .6);
@@ -769,7 +769,7 @@ function build() {
     S(a, a + 1.5, (t) => {
       const cam = camK(1.04, .5, .42);
       look(c, f(t), cam, { filter: 'contrast(1.08) saturate(1.12)' });
-      for (const [h, d] of hits) { const th = RMinv(K, h); foeHit(t, th, c, cam, d, { col: mark ? '120,255,170' : '255,90,60', big: mark ? 1.3 : 1.1 }); }
+      hits.forEach(([h, d], j) => { const th = RMinv(K, h); foeHit(t, th, c, cam, d, { col: mark ? '120,255,170' : '255,90,60', big: mark ? 1.3 : 1.1, life: !mark && j === 0 ? .45 : 1.3 }); });
       flash(t, a, .15, '#fff', .45);
       band(t, a - .02, a + 1.48);
       text(nm, SX, SUPY2[0], { size: 88, weight: 900, fill: 'gold', track: .05, alpha: clamp((t - a) / .06), scale: lerp(1.3, 1, E.out5(seg(t, a, a + .18))), glowCol: mark ? 'rgba(120,255,170,.8)' : 'rgba(255,70,30,.9)', glowR: 36, maxW: 860 });
@@ -869,7 +869,7 @@ function build() {
   // ======================= reading the foe: it wants row four for four nines; you take that row first ============
   {
     const c = 'spoil', e = evs(c), L = lay(c), tH = 47.54;
-    const K = [[44.04, 0], [45.3, 6], [45.54, e.tp(1)], [46.04, e.tp(3)], [46.14, e.lit], [46.14 + (e.lit5 - e.lit) / FPS, e.lit5], [46.59, e.lit5 + 2], [46.6, e.ban], [47.2, e.ban + 16], [tH, e.hit], [48.04, e.hit + 15]];
+    const K = [[44.04, 0], [45.3, 6], [45.54, e.tp(1)], [46.04, e.tp(3)], [46.14, e.lit], [46.14 + (e.lit5 - e.lit) / FPS, e.lit5], [46.59, e.lit5 + 2], [46.6, e.ban], [47.2, e.ban + 16], [tH - .006, e.hit - 2], [tH, e.hit], [48.04, e.hit + 15]];
     const f = RM(K), nines = [0, 2];
     HITS.push([45.54, 18, 8], [46.04, 20, 8], [tH, 32, 6]);
     clipCues(c, x => RMinv(K, x), 45.3, 48.0);
@@ -898,7 +898,7 @@ function build() {
         slamCard(t, 45.46, 45.56, I(CARD(13, 0)), cam, L.cells[15]);
         slamCard(t, 45.96, 46.06, I(CARD(13, 1)), cam, L.cells[19]);
       }
-      foeHit(t, tH, c, cam, e.dmg);
+      foeHit(t, tH, c, cam, e.dmg, { life: .4 });   // gone by 47.94, before the game's "Burning" rises
       band(t, 44.1, 47.95);
       sup('READ THEIR HAND', t, 44.2, 45.45, SUPY, { size: 96 });
       sup('BREAK THEIR LINE', t, 45.54, 47.95, SUPY, { size: 96, glowCol: 'rgba(255,70,40,.85)' });
