@@ -2,10 +2,11 @@
 
 A card duel for a phone held upright, set in the world of **Velscour**.
 
-You and your foe share one deck and a Slab of twenty-five stones. Lay up to two cards a turn on any empty
-stones; the moment a row, a column or a long diagonal holds five cards it is read as a poker hand, and
-whoever laid the fifth card strikes with it. Then the line burns away. Three or more cards of a suit in a
-struck line wake its rune: Blades rend, Embers burn, Tides chill, Graves leech.
+You and your foe share one deck and a Slab of twenty-five stones, nine cards dealt face up on its middle.
+Each turn you lay two cards on the rim, across the Slab from each other: on the two ends of a row, a column
+or a long diagonal through the middle, which brings it to five. It is read as a poker hand and you strike
+with it, and with any line along the rim your two cards finished. Your foe's hand lies face down. Three or
+more cards of a suit in a struck line wake its rune: Blades rend, Embers burn, Tides chill, Graves leech.
 
 Six callings, five chapters of eight stops each (fights, a champion, a campfire, a pedlar, a shrine and the
 land's lord), a weapon, an armour and three charms to find on the way to Castle Velscour.

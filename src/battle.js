@@ -1,11 +1,14 @@
 // ACES OF THE HOLLOW — a fight on the Slab. Pure rules, no DOM: the UI and the node checks both drive this.
 //
 // The Slab is 5 x 5. Each round nine cards are dealt face up on its middle 3 x 3; the fighters, drawing from one deck, lay
-// cards only on the sixteen stones of the rim. A turn is one strike: lay the card or two that bring a row, a column or a
-// long diagonal to five, and that line is read as a poker hand and struck against the other fighter. Cards stay where they
-// lie, so every card laid also stands in the lines that cross it. When the rim is full (or both fighters pass in a row)
-// the Slab is swept and dealt anew. Suits carry runes when three or more share a struck line: Blades rend, Embers burn,
-// Tides chill, Graves leech. Foes have a plan (how they weigh their moves) and skills that come round every few turns.
+// cards only on the sixteen stones of the rim. A turn is one strike, and always two cards: laid across the Slab from each
+// other, on the two ends of a row, a column or a long diagonal through the middle, they bring that line to five, and it is
+// read as a poker hand and struck against the other fighter. Cards stay where they lie, so every card laid also stands in
+// the lines that cross it: a line along the rim that either card finishes strikes too, with the rest, once both are down.
+// When no two stones across from each other are left free (or both fighters pass in a row) the Slab is swept and dealt anew.
+// The screen shows the foe's hand face down (the foe's wits still read yours). Suits carry runes when three or more share a
+// struck line: Blades rend, Embers burn, Tides chill, Graves leech. Foes have a plan (how they weigh their moves) and skills
+// that come round every few turns.
 import { evalLine, freshDeck, hollow, HANDS } from './cards.js';
 
 export const LINES = (() => {
@@ -19,15 +22,17 @@ const LINES_OF = Array.from({ length: 25 }, (_, i) => LINES.map((l, k) => l.incl
 export const isDiag = k => k >= 10;
 export const isRimLine = k => k === 0 || k === 4 || k === 5 || k === 9;
 export const isRim = i => i < 5 || i > 19 || i % 5 === 0 || i % 5 === 4;
+/** The stone across the Slab from each rim stone: the far end of the one row, column or long diagonal through the middle that it ends. The sixteen pair off in eight. */
+export const ACROSS = (() => { const a = Array(25).fill(-1); LINES.forEach((l, k) => { if (!isRimLine(k)) { a[l[0]] = l[4]; a[l[4]] = l[0]; } }); return a; })();
 export const RIM = [...Array(25).keys()].filter(isRim), CENTRE = [...Array(25).keys()].filter(i => !isRim(i));
 export const isCard = c => !!c && !c.seal;
 export const RES_MAX = 10;
 
 export const SKILLS = {
   heal: { name: 'Lay on Hands', cost: 7, text: 'Mend a quarter of your life.' },
-  palm: { name: 'Palm', cost: 5, target: true, text: 'Lift any card off the Slab into your hand. A rim stone is left free; in the middle the deck deals another.' },
+  palm: { name: 'Palm', cost: 5, target: true, text: 'Lift any card off the Slab into your hand. In the middle the deck deals another; a rim stone is left empty until the Slab is dealt anew.' },
   immolate: { name: 'Immolate', cost: 5, target: true, text: 'Burn a card off the Slab (the deck refills the middle). The foe takes your Attack and catches fire.' },
-  bloodlust: { name: 'Bloodlust', cost: 6, text: 'Strike a second line this turn.' },
+  bloodlust: { name: 'Bloodlust', cost: 6, text: 'Lay a second pair this turn, and strike again.' },
   exhume: { name: 'Exhume', cost: 5, text: 'Draw a Hollow card: it stands for any card.' },
   mark: { name: 'Mark Prey', cost: 4, text: 'Your next struck line hits twice as hard.' },
 };
@@ -43,7 +48,7 @@ export const FOE_SKILLS = {
   mend: { name: 'Knit', text: 'Mends a part of its life.' },
   drain: { name: 'Drain', text: 'Takes its Attack in life from you and mends as much.' },
   jumble: { name: 'Upheaval', text: 'Tears three cards out of the middle of the Slab; the deck deals others.' },
-  onslaught: { name: 'Onslaught', text: 'Strikes two lines this turn.' },
+  onslaught: { name: 'Onslaught', text: 'Lays two pairs this turn, and strikes twice.' },
 };
 
 function mkSide(d, isHero) {
@@ -153,12 +158,11 @@ function foeSkill(B, w, id, ev) {
       D.hand.splice(D.hand.indexOf(c), 1); S.hand.push(c); e.card = c;
     }
   } else if (id === 'seal') {
-    // the stones the other fighter would strike hardest with, as things stand
-    const want = moves(B, 1 - w).sort((a, b) => b.v - a.v)[0];
-    const free = RIM.filter(i => B.board[i] == null); B.R.shuffle(free);
-    const cells = want ? want.put.map(p => p.cell) : [];
-    for (const i of free) { if (cells.length >= (S.perks.seals || 1)) break; if (!cells.includes(i)) cells.push(i); }
-    const take = cells.slice(0, Math.max(0, Math.min(S.perks.seals || 1, free.length - 2)));
+    // one stone of each pair the other fighter would strike hardest with, as things stand; one pair is always left open
+    const key = i => Math.min(i, ACROSS[i]), open = B.R.shuffle(RIM.filter(i => i === key(i) && B.board[i] == null && B.board[ACROSS[i]] == null));
+    const want = moves(B, 1 - w).sort((a, b) => b.v - a.v).map(m => key(m.put[0].cell));
+    const pairs = [...new Set([...want, ...open])].slice(0, Math.max(0, Math.min(S.perks.seals || 1, open.length - 1)));
+    const take = pairs.map(i => B.R() < 0.5 ? i : ACROSS[i]);
     for (const c of take) B.board[c] = { seal: 3 };
     e.cells = take;
   } else if (id === 'mend') mend(B, w, S.max * 0.1, ev);
@@ -171,19 +175,13 @@ function foeSkill(B, w, id, ev) {
 }
 
 const full = (B, k) => LINES[k].every(i => isCard(B.board[i]));
-const gaps = (B, k) => LINES[k].filter(i => B.board[i] == null);
-const shut = (B, k) => LINES[k].some(i => B.board[i] && B.board[i].seal);
-/** May a card be laid on `cell` now? Only on a free rim stone, and only where it finishes a line of five, or is the first of two that will: two cards of one turn lie across the Slab from each other (the ends of a row, column or diagonal through the middle). */
+/** Is a pair still to be laid somewhere: two free stones across from each other? */
+const pairOpen = B => RIM.some(i => B.board[i] == null && B.board[ACROSS[i]] == null);
+/** May a card be laid on `cell` now? A turn lays two cards, never one: the first on a free rim stone whose stone across the Slab is free too, the second across from it. */
 export function canPlace(B, cell) {
   if (B.over >= 0 || B.left <= 0 || B.strikes <= 0 || !isRim(cell) || B.board[cell] != null) return false;
-  const S = B.sides[B.turn];
-  for (const k of LINES_OF[cell]) {
-    if (shut(B, k)) continue;
-    const g = gaps(B, k).length;                            // counting this stone
-    if (g === 1 && (B.pend == null || (!isRimLine(k) && LINES[k].includes(B.pend)))) return true;
-    if (g === 2 && !isRimLine(k) && B.pend == null && B.left >= 2 && S.hand.length >= 2) return true;   // a pair goes on the two ends of a line, across the Slab: never side by side along one edge
-  }
-  return false;
+  if (B.pend != null) return cell === ACROSS[B.pend];
+  return B.board[ACROSS[cell]] == null && B.sides[B.turn].hand.length >= 2;
 }
 /** Is there any stone the side to move could lay on? */
 export const hasMove = B => B.sides[B.turn].hand.length > 0 && RIM.some(i => canPlace(B, i));
@@ -196,13 +194,13 @@ export function place(B, cardId, cell) {
   const c = S.hand.splice(hi, 1)[0];
   B.board[cell] = c; B.left--; B.laid++;
   S.res = Math.min(RES_MAX, S.res + 1);
-  ev.push({ t: 'place', w, cell, card: c });
-  const done = LINES_OF[cell].filter(k => full(B, k));
-  if (done.length) {
-    B.pend = null; B.struck = true; B.strikes--;
-    B.left = B.strikes > 0 ? 2 : 0;
-    strike(B, w, done, ev);
-  } else B.pend = cell;
+  ev.push({ t: 'place', w, cell, card: c, hi });
+  if (B.pend == null) { B.pend = cell; return ev; }                   // the first of the two: it waits for the one across
+  // both are down: strike with the line across, and with every line along the rim that either card finished
+  const done = [...new Set([...LINES_OF[B.pend], ...LINES_OF[cell]])].filter(k => full(B, k)).sort((a, b) => isRimLine(a) - isRimLine(b));
+  B.pend = null; B.struck = true; B.strikes--;
+  B.left = B.strikes > 0 ? 2 : 0;
+  strike(B, w, done, ev);
   return ev;
 }
 
@@ -230,7 +228,7 @@ function strike(B, w, done, ev) {
   for (let s = 0; s < 2; s++) if (B.sides[s].perks.tithe && B.over < 0) mend(B, s, B.sides[s].perks.tithe, ev);
 }
 
-/** Take back the card just laid, while it waits for its second. */
+/** Take back the card just laid, while it waits for the one across. */
 export function takeBack(B) {
   if (B.pend == null || B.over >= 0) return false;
   const S = B.sides[B.turn], c = B.board[B.pend];
@@ -246,7 +244,7 @@ export function endTurn(B, ev = []) {
   if (B.struck) B.passes = 0; else { B.passes++; ev.push({ t: 'pass', w: B.turn }); }
   fill(B, S);
   if (B.turn === 1) for (let i = 0; i < 25; i++) { const c = B.board[i]; if (c && c.seal && --c.seal <= 0) { B.board[i] = null; ev.push({ t: 'unseal', cell: i }); } }   // seals wear off as the foe's turns pass
-  if (B.passes >= 2 || !RIM.some(i => B.board[i] == null)) deal(B, ev);
+  if (B.passes >= 2 || !pairOpen(B)) deal(B, ev);
   B.turn = 1 - B.turn;
   begin(B, ev);
   return ev;
@@ -305,7 +303,7 @@ export function peek(B, put, w = B.turn) {
   return reads;
 }
 
-/** Every strike side `w` could make with the hand it holds, as if it were to move: [{ put: [{ card, cell }], reads, dmg, v }]. */
+/** Every strike side `w` could make with the hand it holds, as if it were to move: [{ put: [{ card, cell }], reads, dmg, v }] (a pair, laid across the Slab). */
 export function moves(B, w, pend = null) {
   const S = B.sides[w], D = B.sides[1 - w], out = [], rw = S.ai.rune || 0;
   const worth = h => h ? h.dmg + (h.heal || 0) * 0.6 + ((h.burn ? h.burn.d * 2 : 0) + (h.chill ? D.atk * 0.8 * h.chill : 0)) * (1 + rw) : 0;
@@ -317,17 +315,32 @@ export function moves(B, w, pend = null) {
   };
   const uniq = []; const seen = new Set();
   for (const c of S.hand) { const key = c.w ? 'w' : c.r * 4 + c.s; if (!seen.has(key)) { seen.add(key); uniq.push(c); } }
-  for (let k = 0; k < LINES.length; k++) {
-    if (shut(B, k)) continue;
-    const g = gaps(B, k);
-    if (pend != null && (isRimLine(k) || !LINES[k].includes(pend))) continue;
-    if (g.length === 1) for (const a of uniq) add([{ card: a, cell: g[0] }]);
-    else if (g.length === 2 && !isRimLine(k) && pend == null && S.hand.length >= 2) for (const a of uniq) for (const b of S.hand) { if (b !== a) add([{ card: a, cell: g[0] }, { card: b, cell: g[1] }]); }
+  if (pend != null) {                                                  // the first card lies waiting: only the stone across is left (it is put again, as it lies, so its lines are read)
+    const to = ACROSS[pend];
+    if (B.board[to] == null) for (const b of uniq) add([{ card: B.board[pend], cell: pend }, { card: b, cell: to }]);
+  } else if (S.hand.length >= 2) {
+    for (let k = 0; k < LINES.length; k++) {
+      if (isRimLine(k)) continue;
+      const a0 = LINES[k][0], b0 = LINES[k][4];
+      if (B.board[a0] == null && B.board[b0] == null) for (const a of uniq) for (const b of S.hand) { if (b !== a) add([{ card: a, cell: a0 }, { card: b, cell: b0 }]); }
+    }
   }
   return out;
 }
-/** The best blow the other side could answer with on the Slab as it stands, by the hand it holds (hands are open). */
-function reply(B, w) { let m = 0; for (const x of moves(B, 1 - w)) if (x.v > m) m = x.v; return m; }
+/** The best blow the other side could answer with on the Slab as it stands, if it held `hand`. */
+function reply(B, w, hand) {
+  const D = B.sides[1 - w], was = D.hand; D.hand = hand;
+  let m = 0; for (const x of moves(B, 1 - w)) if (x.v > m) m = x.v;
+  D.hand = was; return m;
+}
+/** The other side's hand as `w` knows it. A foe reads yours; you see only the backs of the foe's, so the hero's wits (the
+ *  headless player's) guess it from the cards not yet seen: the deck's and the foe's own (a Hollow card it drew was seen). */
+function known(B, w) {
+  const D = B.sides[1 - w];
+  if (!B.sides[w].isHero) return D.hand;
+  const pool = B.R.shuffle([...B.deck, ...D.hand.filter(c => !c.w)]);
+  return [...D.hand.filter(c => c.w), ...pool].slice(0, D.hand.length);
+}
 
 /** The strike to make now for the side to move: [{ cardId, cell }] (empty: pass). `cunning` 0..1; the side's `ai` is its plan:
  *  deny (how much it minds what it leaves you), rune (how it prizes its suits' runes), hold (scorn for small hands). */
@@ -336,7 +349,7 @@ export function think(B, cunning = B.sides[B.turn].cunning) {
   if (B.left <= 0 || B.strikes <= 0 || !S.hand.length) return [];
   const all = moves(B, w, B.pend);
   if (!all.length) return [];
-  const out = m => m.put.map(p => ({ cardId: p.card.id, cell: p.cell }));
+  const out = m => m.put.filter(p => p.cell !== B.pend).map(p => ({ cardId: p.card.id, cell: p.cell }));
   if (R() > 0.35 + cunning * 0.65) return out(R.pick(all));
   for (const m of all) {
     m.s = m.v;
@@ -349,17 +362,17 @@ export function think(B, cunning = B.sides[B.turn].cunning) {
   const deny = (ai.deny == null ? 0.5 : ai.deny) * cunning;
   let best = null, bs = -1e9;
   if (deny > 0 && all[0].s < 1e4) {
-    const hold = S.hand;
+    const hold = S.hand, theirs = known(B, w);
     for (const m of all.slice(0, cunning >= 0.8 ? 6 : 3)) {
       const was = m.put.map(p => B.board[p.cell]); m.put.forEach(p => { B.board[p.cell] = p.card; });
       S.hand = hold.filter(c => !m.put.some(p => p.card === c));
-      const r = reply(B, w);
+      const r = reply(B, w, theirs);
       m.put.forEach((p, i) => { B.board[p.cell] = was[i]; }); S.hand = hold;
       const s = m.s - deny * r - (r >= S.hp ? 500 : 0);
       if (s > bs) { bs = s; best = m; }
     }
     if (B.pend == null && bs < 0 && !B.struck) {                        // nothing worth the opening it leaves: pass, if passing leaves less
-      const r = reply(B, w);
+      const r = reply(B, w, theirs);
       if (-deny * r - (r >= S.hp ? 500 : 0) > bs) return [];
     }
   } else best = all[0];

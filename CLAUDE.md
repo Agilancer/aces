@@ -17,10 +17,12 @@ python3 tools/icon.py                          # favicon, app icons and the link
 
 ## The game
 You and a foe share one deck and a 5 x 5 Slab laid with green baize. Each round nine cards are dealt face up on its middle 3 x 3;
-cards are laid only on the sixteen stones of the rim. A turn is one strike: lay the two cards (or the one) that bring a row, column
-or long diagonal to five (two cards of one turn lie across the Slab from each other, on the two ends of a line through the
-middle: never side by side along an edge), and strike with that poker hand (Attack x the hand). Cards stay, so each also stands in the lines crossing
-it; when the rim is full, or both pass in a row, the Slab is swept and dealt anew. Both hands lie open. Three or more of a suit in a
+cards are laid only on the sixteen stones of the rim. A turn is one strike, and always two cards, never one: they lie across the
+Slab from each other, on the two ends of a row, column or long diagonal through the middle (the rim's stones pair off in eight,
+`ACROSS` in battle.js), bring it to five and strike with that poker hand (Attack x the hand). Cards stay, so each also stands in
+the lines crossing it: a rim line either card finishes strikes too, with the rest, once both are down. When no two stones across
+are left free, or both pass in a row, the Slab is swept and dealt anew. The foe's hand is shown face down (its wits still read
+yours). Three or more of a suit in a
 struck line wake its rune (Blades rend, Embers burn, Tides chill, Graves leech). A Hollow card is wild. The road is linear: five
 lands of twelve numbered stops on a winding map (fights, a champion, shrine, pedlar, camp, the land's lord), each foe stronger than
 the last and each with a style (`STYLES` in data.js: a plan for its wits and skills on a timer). Every fight is begun whole; a fall
@@ -50,6 +52,6 @@ three charms.
   thumbnail its head sits in a frame of the suit's shape (in cardkit.py, `HEAD` is each painting's measured head and `MEDAL` where and how big it goes in each shape). A new return
   (`aces-card-art-return.zip` or its folder) goes through `to_game.py <zip>`, which empties assets/cards first: never
   leave a return inside it, and copy its parts into `painted/`.
-- After changing numbers: `node tools/check.mjs -v` (the auto-player reads the Slab and the foe's open hand perfectly, so it
-  outplays most people). Aim: ordinary fights won nearly always in the first land and about four in five in the last, champions
+- After changing numbers: `node tools/check.mjs -v` (the auto-player reads the Slab perfectly and guesses the foe's
+  face-down hand from the cards it has not seen, so it outplays most people). Aim: ordinary fights won nearly always in the first land and about four in five in the last, champions
   from ~95% down to ~55%, lords from ~95% down to ~45%, and every calling finishing with a handful of falls.
