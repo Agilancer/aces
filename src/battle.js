@@ -6,9 +6,9 @@
 // read as a poker hand and struck against the other fighter. Cards stay where they lie, so every card laid also stands in
 // the lines that cross it: a line along the rim that either card finishes strikes too, with the rest, once both are down.
 // When no two stones across from each other are left free (or both fighters pass in a row) the Slab is swept and dealt anew.
-// The screen shows the foe's hand face down (the foe's wits still read yours). Suits carry runes when three or more share a
-// struck line: Blades rend, Embers burn, Tides chill, Graves leech. Foes have a plan (how they weigh their moves) and skills
-// that come round every few turns.
+// Hands are hidden both ways: the screen shows the foe's face down, and each side's wits guess the other's from the cards
+// they have not seen (`known`). Suits carry runes when three or more share a struck line: Blades rend, Embers burn, Tides
+// chill, Graves leech. Foes have a plan (how they weigh their moves) and skills that come round every few turns.
 import { evalLine, freshDeck, hollow, HANDS } from './cards.js';
 
 export const LINES = (() => {
@@ -44,7 +44,7 @@ export const FOE_SKILLS = {
   frost: { name: 'Rime', text: 'Chills you: your next blow lands lighter.' },
   stack: { name: 'Stacked Deck', text: 'Draws a Hollow card, which stands for any card.' },
   filch: { name: 'Filch', text: 'Steals the best card in your hand.' },
-  seal: { name: 'Seal', text: 'Seals the rim stones you most want, for two of your turns.' },
+  seal: { name: 'Seal', text: 'Seals the rim stones it reckons you want, for two of your turns.' },
   mend: { name: 'Knit', text: 'Mends a part of its life.' },
   drain: { name: 'Drain', text: 'Takes its Attack in life from you and mends as much.' },
   jumble: { name: 'Upheaval', text: 'Tears three cards out of the middle of the Slab; the deck deals others.' },
@@ -54,7 +54,7 @@ export const FOE_SKILLS = {
 function mkSide(d, isHero) {
   return {
     isHero, name: d.name, hp: Math.min(d.hp, d.max), max: d.max, atk: d.atk, armor: d.armor || 0, handSize: d.handSize || 4,
-    hand: [], res: d.res || 0, st: { burn: null, chill: 0, frozen: 0, mark: 0, guard: 0 }, perks: d.perks || {}, skill: d.skill || null,
+    hand: [], shown: [], res: d.res || 0, st: { burn: null, chill: 0, frozen: 0, mark: 0, guard: 0 }, perks: d.perks || {}, skill: d.skill || null,
     potions: d.potions || 0, cunning: d.cunning == null ? 1 : d.cunning, turns: 0,
     ai: d.ai || {}, skills: d.skills || [], every: d.every || 4,
   };
@@ -70,6 +70,10 @@ export function newBattle(hero, foe, R) {
   return { B, ev };
 }
 
+/** A card taken into a hand in the other side's sight (by a skill, or off the Slab): it knows that one. */
+function show(S, c) { S.hand.push(c); (S.shown ||= []).push(c.id); }
+/** A card leaves a hand: what was known of it goes too (it may come back from the deck, unseen). */
+function unshow(S, c) { if (S.shown) S.shown = S.shown.filter(id => id !== c.id); }
 function draw(B) {
   if (!B.deck.length) { B.deck = B.R.shuffle(B.burned.filter(c => !c.w)); B.burned = []; }
   return B.deck.pop() || null;
@@ -151,16 +155,16 @@ function foeSkill(B, w, id, ev) {
   else if (id === 'bulwark') { S.st.guard = Math.max(S.st.guard, Math.round(S.atk * 2.5)); e.n = S.st.guard; }
   else if (id === 'venom') { const d = Math.max(1, Math.ceil(S.atk * 0.4)); D.st.burn = { d: Math.max(d, D.st.burn ? D.st.burn.d : 0), t: 3 }; ev.push({ t: 'status', w: 1 - w, s: 'burn' }); }
   else if (id === 'frost') { D.st.chill = Math.max(D.st.chill, S.perks.deepFrost ? 2 : 1); ev.push({ t: 'status', w: 1 - w, s: 'chill' }); }
-  else if (id === 'stack') S.hand.push(hollow());
+  else if (id === 'stack') show(S, hollow());
   else if (id === 'filch') {
     if (D.hand.length) {
       const c = D.hand.reduce((a, x) => (x.w ? 99 : x.r) > (a.w ? 99 : a.r) ? x : a);
-      D.hand.splice(D.hand.indexOf(c), 1); S.hand.push(c); e.card = c;
+      D.hand.splice(D.hand.indexOf(c), 1); unshow(D, c); show(S, c); e.card = c;
     }
   } else if (id === 'seal') {
     // one stone of each pair the other fighter would strike hardest with, as things stand; one pair is always left open
     const key = i => Math.min(i, ACROSS[i]), open = B.R.shuffle(RIM.filter(i => i === key(i) && B.board[i] == null && B.board[ACROSS[i]] == null));
-    const want = moves(B, 1 - w).sort((a, b) => b.v - a.v).map(m => key(m.put[0].cell));
+    const want = holding(B, 1 - w, known(B, w), () => moves(B, 1 - w)).sort((a, b) => b.v - a.v).map(m => key(m.put[0].cell));
     const pairs = [...new Set([...want, ...open])].slice(0, Math.max(0, Math.min(S.perks.seals || 1, open.length - 1)));
     const take = pairs.map(i => B.R() < 0.5 ? i : ACROSS[i]);
     for (const c of take) B.board[c] = { seal: 3 };
@@ -175,6 +179,9 @@ function foeSkill(B, w, id, ev) {
 }
 
 const full = (B, k) => LINES[k].every(i => isCard(B.board[i]));
+/** The lines that cards on `cells` have finished, in the order they strike: the line across first, then those along the rim (the
+ *  first scoring line takes a mark or a chill, so place() and peek() must agree on it). */
+const finished = (B, cells) => [...new Set(cells.flatMap(c => LINES_OF[c]))].filter(k => full(B, k)).sort((a, b) => isRimLine(a) - isRimLine(b) || a - b);
 /** Is a pair still to be laid somewhere: two free stones across from each other? */
 const pairOpen = B => RIM.some(i => B.board[i] == null && B.board[ACROSS[i]] == null);
 /** May a card be laid on `cell` now? A turn lays two cards, never one: the first on a free rim stone whose stone across the Slab is free too, the second across from it. */
@@ -191,30 +198,36 @@ export function place(B, cardId, cell) {
   const ev = [], w = B.turn, S = B.sides[w];
   const hi = S.hand.findIndex(c => c.id === cardId);
   if (hi < 0 || !canPlace(B, cell)) return ev;
-  const c = S.hand.splice(hi, 1)[0];
+  const c = S.hand.splice(hi, 1)[0]; unshow(S, c);
   B.board[cell] = c; B.left--; B.laid++;
   S.res = Math.min(RES_MAX, S.res + 1);
   ev.push({ t: 'place', w, cell, card: c, hi });
   if (B.pend == null) { B.pend = cell; return ev; }                   // the first of the two: it waits for the one across
   // both are down: strike with the line across, and with every line along the rim that either card finished
-  const done = [...new Set([...LINES_OF[B.pend], ...LINES_OF[cell]])].filter(k => full(B, k)).sort((a, b) => isRimLine(a) - isRimLine(b));
+  const done = finished(B, [B.pend, cell]);
   B.pend = null; B.struck = true; B.strikes--;
   B.left = B.strikes > 0 ? 2 : 0;
   strike(B, w, done, ev);
   return ev;
 }
 
+/** Read the lines `ks` (as they lie now) and what each would strike: they strike at once, so every blow is reckoned before any
+ *  lands, and only the first scoring line takes a mark or a chill. Both strike() and peek() read the Slab through this. */
+function readLines(B, w, ks) {
+  const reads = ks.map(k => ({ k, e: evalLine(LINES[k].map(i => B.board[i])) }));
+  const n = reads.filter(x => x.e.mult > 0).length;
+  let mark = B.sides[w].st.mark, chill = B.sides[w].st.chill;
+  for (const x of reads) { x.hit = lineHit(B, w, x.e, x.k, n, mark, chill); if (x.hit) { if (x.hit.mark) mark = 0; if (x.hit.chilled) chill = 0; } }
+  return { reads, combo: n > 1 };
+}
 function strike(B, w, done, ev) {
   const A = B.sides[w], D = B.sides[1 - w];
-  const reads = done.map(k => ({ k, e: evalLine(LINES[k].map(i => B.board[i])) }));
-  const scoring = reads.filter(x => x.e.mult > 0).length;
-  let mark = A.st.mark, chill = A.st.chill;
-  for (const { k, e } of reads) {
-    const h = lineHit(B, w, e, k, scoring, mark, chill);
-    ev.push({ t: 'line', w, k, cells: LINES[k], hand: e, hit: h, combo: scoring > 1 });
+  const { reads, combo } = readLines(B, w, done);
+  for (const { k, e, hit: h } of reads) {
+    ev.push({ t: 'line', w, k, cells: LINES[k], hand: e, hit: h, combo });
     if (!h) continue;
-    if (h.mark) { mark = 0; A.st.mark = 0; }
-    if (h.chilled) { chill = 0; A.st.chill = 0; }
+    if (h.mark) A.st.mark = 0;
+    if (h.chilled) A.st.chill = 0;
     A.res = Math.min(RES_MAX, A.res + 1 + (A.perks.resLine || 0));
     hurt(B, 1 - w, h.dmg, ev, 'line');
     if (h.heal) mend(B, w, h.heal, ev);
@@ -232,7 +245,7 @@ function strike(B, w, done, ev) {
 export function takeBack(B) {
   if (B.pend == null || B.over >= 0) return false;
   const S = B.sides[B.turn], c = B.board[B.pend];
-  B.board[B.pend] = null; S.hand.push(c); B.left++; B.laid--; S.res = Math.max(0, S.res - 1); B.pend = null;
+  B.board[B.pend] = null; show(S, c); B.left++; B.laid--; S.res = Math.max(0, S.res - 1); B.pend = null;   // it lay face up: it is known
   return true;
 }
 
@@ -255,7 +268,7 @@ export const canRedraw = B => B.over < 0 && B.laid === 0 && !B.redrawn;
 export function redraw(B) {
   const ev = []; if (!canRedraw(B)) return ev;
   const S = B.sides[B.turn];
-  B.burned.push(...S.hand.filter(c => !c.w)); const keep = S.hand.filter(c => c.w); S.hand = keep;
+  B.burned.push(...S.hand.filter(c => !c.w)); const keep = S.hand.filter(c => c.w); S.hand = keep; if (S.shown) S.shown = S.shown.filter(id => keep.some(c => c.id === id));
   ev.push({ t: 'redraw', w: B.turn });
   if (S.perks.sleight) { fill(B, S); B.redrawn = true; return ev; }
   return endTurn(B, ev);
@@ -273,13 +286,13 @@ export function useSkill(B, cell) {
   ev.push({ t: 'skill', id: S.skill, cell });
   const lift = () => { const c = B.board[cell]; B.board[cell] = isRim(cell) ? null : draw(B); ev.push({ t: 'swap', cells: [[cell, B.board[cell]]] }); return c; };
   if (S.skill === 'heal') mend(B, 0, S.max * 0.25, ev);
-  else if (S.skill === 'palm') S.hand.push(lift());
+  else if (S.skill === 'palm') show(S, lift());
   else if (S.skill === 'immolate') {
     const c = lift(); if (!c.w) B.burned.push(c);
     hurt(B, 1, S.atk, ev, 'skill');
     const D = B.sides[1], d = Math.max(1, Math.ceil(S.atk * 0.4)); D.st.burn = { d: Math.max(d, D.st.burn ? D.st.burn.d : 0), t: 3 }; ev.push({ t: 'status', w: 1, s: 'burn' });
   } else if (S.skill === 'bloodlust') { B.strikes++; B.left = 2; }
-  else if (S.skill === 'exhume') S.hand.push(hollow());
+  else if (S.skill === 'exhume') show(S, hollow());
   else if (S.skill === 'mark') S.st.mark = 1;
   return ev;
 }
@@ -294,11 +307,7 @@ export function usePotion(B) {
 /** What laying these cards ([{ card, cell }]) would strike, as things stand: [{ k, e, hit }] (nothing is changed). */
 export function peek(B, put, w = B.turn) {
   const was = put.map(p => B.board[p.cell]); put.forEach(p => { B.board[p.cell] = p.card; });
-  const ks = new Set(); for (const p of put) for (const k of LINES_OF[p.cell]) if (full(B, k)) ks.add(k);
-  const reads = [...ks].map(k => ({ k, e: evalLine(LINES[k].map(i => B.board[i])) }));
-  const n = reads.filter(x => x.e.mult > 0).length;
-  let mark = B.sides[w].st.mark, chill = B.sides[w].st.chill;
-  for (const x of reads) { x.hit = lineHit(B, w, x.e, x.k, n, mark, chill); if (x.hit) { if (x.hit.mark) mark = 0; if (x.hit.chilled) chill = 0; } }
+  const { reads } = readLines(B, w, finished(B, put.map(p => p.cell)));
   put.forEach((p, i) => { B.board[p.cell] = was[i]; });
   return reads;
 }
@@ -327,19 +336,18 @@ export function moves(B, w, pend = null) {
   }
   return out;
 }
+/** What `fn` makes of the Slab while side `s` holds `hand` for a moment. */
+function holding(B, s, hand, fn) { const S = B.sides[s], was = S.hand; S.hand = hand; try { return fn(); } finally { S.hand = was; } }
 /** The best blow the other side could answer with on the Slab as it stands, if it held `hand`. */
-function reply(B, w, hand) {
-  const D = B.sides[1 - w], was = D.hand; D.hand = hand;
-  let m = 0; for (const x of moves(B, 1 - w)) if (x.v > m) m = x.v;
-  D.hand = was; return m;
-}
-/** The other side's hand as `w` knows it. A foe reads yours; you see only the backs of the foe's, so the hero's wits (the
- *  headless player's) guess it from the cards not yet seen: the deck's and the foe's own (a Hollow card it drew was seen). */
+const reply = (B, w, hand) => holding(B, 1 - w, hand, () => moves(B, 1 - w).reduce((m, x) => Math.max(m, x.v), 0));
+/** The other side's hand as `w` can know it: hands are hidden both ways. What it was seen to take (`shown`: a card off the Slab,
+ *  a Hollow card a skill drew, a stolen card) it knows; the rest is a guess, as many cards drawn from those `w` has not seen
+ *  (the deck's and the other's own: the Slab, the swept cards and its own hand it has seen). The guess turns on which cards
+ *  are unseen, never on which of them the other holds. */
 function known(B, w) {
-  const D = B.sides[1 - w];
-  if (!B.sides[w].isHero) return D.hand;
-  const pool = B.R.shuffle([...B.deck, ...D.hand.filter(c => !c.w)]);
-  return [...D.hand.filter(c => c.w), ...pool].slice(0, D.hand.length);
+  const D = B.sides[1 - w], seen = new Set(D.shown || []);
+  const open = D.hand.filter(c => seen.has(c.id)), pool = [...B.deck, ...D.hand.filter(c => !c.w && !seen.has(c.id))].sort((a, b) => a.id - b.id);
+  return [...open, ...B.R.shuffle(pool)].slice(0, D.hand.length);
 }
 
 /** The strike to make now for the side to move: [{ cardId, cell }] (empty: pass). `cunning` 0..1; the side's `ai` is its plan:
@@ -376,7 +384,7 @@ export function think(B, cunning = B.sides[B.turn].cunning) {
       if (-deny * r - (r >= S.hp ? 500 : 0) > bs) return [];
     }
   } else best = all[0];
-  if (ai.hold && best.top < 2 && B.pend == null && !B.struck && R() < ai.hold * 0.5) return [];
+  if (ai.hold && best.s < 1e4 && best.top < 2 && B.pend == null && !B.struck && R() < ai.hold * 0.5) return [];
   return out(best);
 }
 
@@ -402,6 +410,7 @@ export function autoTurn(B, opts = {}) {
   }
   let guard = 6;
   while (B.over < 0 && B.turn === w && B.left > 0 && B.strikes > 0 && guard-- > 0) {
+    if (opts.look) opts.look(B);                               // tools/wits.mjs holds every choice up against the rules
     const mv = think(B); if (!mv.length) break;
     for (const m of mv) { const e = place(B, m.cardId, m.cell); if (!e.length) { guard = 0; break; } ev.push(...e); }
   }
@@ -410,7 +419,7 @@ export function autoTurn(B, opts = {}) {
     const rs = S.hand.filter(c => !c.w).map(c => c.r);
     if (!B.struck && B.pend == null && canRedraw(B) && !S.hand.some(c => c.w) && (S.perks.sleight || rs.every((r, i) => rs.indexOf(r) === i))) {
       ev.push(...redraw(B));
-      if (B.turn === w && B.over < 0) return ev.concat(autoTurn(B, { skills: false }));
+      if (B.turn === w && B.over < 0) return ev.concat(autoTurn(B, { ...opts, skills: false }));
     } else endTurn(B, ev);
   }
   return ev;

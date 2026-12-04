@@ -78,12 +78,12 @@ export const TRAITS = {
 export const STYLES = {
   brawler: { name: 'Brawler', plan: 'Takes the hardest blow on the Slab and never minds what it leaves you.', ai: { deny: 0 }, skills: ['howl'], every: 4 },
   mender: { name: 'Mender', plan: 'Plays a patient game and knits its wounds.', ai: { deny: 0.5 }, skills: ['mend'], every: 3 },
-  cutpurse: { name: 'Cutpurse', plan: 'Reads your hand, spoils your lines and lifts your best card.', ai: { deny: 0.9 }, skills: ['filch'], every: 4 },
+  cutpurse: { name: 'Cutpurse', plan: 'Spoils the lines it reckons you want, and lifts your best card.', ai: { deny: 0.9 }, skills: ['filch'], every: 4 },
   leech: { name: 'Bloodletter', plan: 'Trades blows gladly: it drinks back what it loses.', ai: { deny: 0.2 }, skills: ['drain'], every: 3 },
   hexer: { name: 'Hexer', plan: 'Chases its suits to wake their runes, and spits venom.', ai: { deny: 0.3, rune: 1.5 }, skills: ['venom'], every: 4 },
   gambler: { name: 'Gambler', plan: 'Scorns a small hand and waits for a great one, with a Hollow card up its sleeve.', ai: { deny: 0.4, hold: 1 }, skills: ['stack'], every: 4 },
   warden: { name: 'Warden', plan: 'Fouls every line you want and stands behind a guard.', ai: { deny: 1.3 }, skills: ['bulwark'], every: 3 },
-  sealer: { name: 'Sealer', plan: 'Seals the very stones you were about to use.', ai: { deny: 0.8 }, skills: ['seal'], every: 3 },
+  sealer: { name: 'Sealer', plan: 'Seals the stones it reckons you were about to use.', ai: { deny: 0.8 }, skills: ['seal'], every: 3 },
   rimer: { name: 'Rimebinder', plan: 'Chills your hand so that your blows land lighter.', ai: { deny: 0.6, rune: 0.6 }, skills: ['frost'], every: 3 },
   trickster: { name: 'Trickster', plan: 'Tears up the middle of the Slab just as you have read it.', ai: { deny: 1 }, skills: ['jumble'], every: 3 },
   // the lords of the five lands

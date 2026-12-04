@@ -7,6 +7,7 @@ Its own design, not a port of any other game: keep it so.
 ```bash
 python3 -m http.server 8200               # from the repo root; dev: /?cls=wizard&ch=2&row=6&gold=300&fast (&turbo: no waits, for play-tests)
 node tools/check.mjs [runs=40] [-v]       # the hand reader, then whole runs on auto-play per calling (fights won by land and by foe style)
+node tools/wits.mjs [fights=180] [-v]     # the wits: every choice in real fights held up against the rules (legal pairs, forecasts, hidden hands)
 python3 tools/gather.py /path/to/hollowbound   # assets/ from a Hollowbound checkout: only what data.js and audio.js name; also src/foley.js
 python3 tools/import.py /path/to/velscour      # the pedlar and the chests (assets/props) from a Velscour checkout
 python3 tools/cardkit/make_kit.py              # dist/aces-card-art-kit.zip: the card-art kit handed to an outside painter
@@ -21,9 +22,10 @@ cards are laid only on the sixteen stones of the rim. A turn is one strike, and 
 Slab from each other, on the two ends of a row, column or long diagonal through the middle (the rim's stones pair off in eight,
 `ACROSS` in battle.js), bring it to five and strike with that poker hand (Attack x the hand). Cards stay, so each also stands in
 the lines crossing it: a rim line either card finishes strikes too, with the rest, once both are down. When no two stones across
-are left free, or both pass in a row, the Slab is swept and dealt anew. The foe's hand is shown face down (its wits still read
-yours). Three or more of a suit in a
-struck line wake its rune (Blades rend, Embers burn, Tides chill, Graves leech). A Hollow card is wild. The road is linear: five
+are left free, or both pass in a row, the Slab is swept and dealt anew. Hands are hidden both ways: the foe's is shown face
+down, and each side's wits guess the other's from the cards they have not seen (`known` in battle.js; what a side was seen to
+take, `shown`, is known). Three or more of a suit in a struck line wake its rune (Blades rend, Embers burn, Tides chill, Graves
+leech). A Hollow card is wild. The road is linear: five
 lands of twelve numbered stops on a winding map (fights, a champion, shrine, pedlar, camp, the land's lord), each foe stronger than
 the last and each with a style (`STYLES` in data.js: a plan for its wits and skills on a timer). Every fight is begun whole; a fall
 means fighting that stop again (the foe keeps a bruise), and a win earns one to three stars. Six callings, a weapon, an armour and
@@ -52,6 +54,7 @@ three charms.
   thumbnail its head sits in a frame of the suit's shape (in cardkit.py, `HEAD` is each painting's measured head and `MEDAL` where and how big it goes in each shape). A new return
   (`aces-card-art-return.zip` or its folder) goes through `to_game.py <zip>`, which empties assets/cards first: never
   leave a return inside it, and copy its parts into `painted/`.
-- After changing numbers: `node tools/check.mjs -v` (the auto-player reads the Slab perfectly and guesses the foe's
-  face-down hand from the cards it has not seen, so it outplays most people). Aim: ordinary fights won nearly always in the first land and about four in five in the last, champions
+- After changing the rules or the wits: `node tools/wits.mjs`. After changing numbers: `node tools/check.mjs -v` (the
+  auto-player reads the Slab perfectly and guesses the foe's hand as the foe guesses yours, so it outplays most people).
+  Aim: ordinary fights won nearly always in the first land and about four in five in the last, champions
   from ~95% down to ~55%, lords from ~95% down to ~45%, and every calling finishing with a handful of falls.
