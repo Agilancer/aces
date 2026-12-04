@@ -10,7 +10,7 @@ node tools/check.mjs [runs=40] [-v]       # the hand reader, then whole runs on 
 python3 tools/gather.py /path/to/hollowbound   # assets/ from a Hollowbound checkout: only what data.js and audio.js name; also src/foley.js
 python3 tools/import.py /path/to/velscour      # the pedlar and the chests (assets/props) from a Velscour checkout
 python3 tools/cardkit/make_kit.py              # dist/aces-card-art-kit.zip: the card-art kit handed to an outside painter
-python3 tools/cardkit/to_game.py [return.zip]  # assets/cards/ from the kit's painted parts (placeholders for any not painted)
+python3 tools/cardkit/to_game.py [return.zip]  # assets/cards/ rebuilt from the painted parts (tools/cardkit/painted, or a new return)
 python3 tools/icon.py                          # favicon, app icons and the link-preview card, cut from assets/ui/title.webp
 ```
 `window.ACES = { G, BT, RUN }` is the debug hook. Save: one localStorage entry, `aces_of_the_hollow_v1`.
@@ -44,8 +44,11 @@ three charms.
   in main.js picks them, a Hollow card being a joker. They come from `tools/cardkit/`: `content.py` is the art style and every
   part's prompt; `kit/` is the kit handed to the painter, whose `cardkit.py` lays painted parts (a pip per suit, ace emblems,
   twelve double-ended court figures, the blank face, two jokers, the back) out as a standard deck, corner indices and pip
-  patterns by script, geometry in `layout.json`. Suits map Blades ♠, Embers ♥, Tides ♦, Graves ♣. The painted parts come back
-  as `aces-card-art-return.zip`: `to_game.py <zip>` lays them out into assets/cards (until then, placeholders).
+  patterns by script, geometry in `layout.json`. Suits map Blades ♠, Embers ♥, Tides ♦, Graves ♣. The painted parts are kept
+  in `tools/cardkit/painted/parts`; a painted court is faded into the card's stock with no frame, and on the Slab's
+  thumbnail its head sits in a frame of the suit's shape (in cardkit.py, `HEAD` is each painting's measured head and `MEDAL` where and how big it goes in each shape). A new return
+  (`aces-card-art-return.zip` or its folder) goes through `to_game.py <zip>`, which empties assets/cards first: never
+  leave a return inside it, and copy its parts into `painted/`.
 - After changing numbers: `node tools/check.mjs -v` (the auto-player reads the Slab and the foe's open hand perfectly, so it
   outplays most people). Aim: ordinary fights won nearly always in the first land and about four in five in the last, champions
   from ~95% down to ~55%, lords from ~95% down to ~45%, and every calling finishing with a handful of falls.

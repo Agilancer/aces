@@ -464,6 +464,17 @@ class Deck:
             panel.paste(top, (0, 0)); panel.paste(top.rotate(180), (0, ph - hh))
         else:
             panel = cover(art, pw, ph, .5, .3) if art is not None else self.court_placeholder(suit, rk, pw, ph)
+        if art is not None:
+            # a painted portrait has its own parchment ground: fade it into the card's stock, clear of the index corners,
+            # with no frame around it
+            half = Image.new('L', (pw, ph // 2))
+            ImageDraw.Draw(half).ellipse((pw * .065, ph * .018, pw * .935, ph * .82), fill=255)
+            half = half.filter(ImageFilter.GaussianBlur(max(1, pw * .045)))
+            mask = Image.new('L', panel.size)
+            mask.paste(half, (0, 0)); mask.paste(half.rotate(180), (0, ph - half.height))
+            panel.putalpha(ImageChops.multiply(panel.getchannel('A'), mask))
+            put(card, panel, x0, y0)
+            return
         put(card, panel, x0, y0)
         d = ImageDraw.Draw(card)
         if C['style'] == 'double':
@@ -605,15 +616,55 @@ class Deck:
         bw = round(W * B['pip'])
         court = load_part(f'court_{suit}_{rk}') if rk in 'jqk' else None
         if court is not None:
-            big = cover(court, round(W * .62), round(H * .5), .5, .15)
-            ImageDraw.Draw(big).rectangle([0, 0, big.width - 1, big.height - 1], outline=col, width=max(2, round(W * .02)))
+            big = self.medallion(court, suit, rk, round(W * B['medal']))
         elif rk in 'jqk':
             big = solid(crown(rk, round(W * B['crown'])), col)
         else:
             a = load_part(f'ace_{suit}', key=True) if rk == 'a' else None
             big = contain(a, bw, round(bw * 1.15)) if a is not None else solid(glyph(S['symbol'], bw, round(bw * 1.15)), col)
-        put(card, big, (W - big.width) / 2, H * B['mid'] - big.height / 2)
+        put(card, big, (W - big.width) / 2, H * (B['mid'] + (.025 if court is not None else 0)) - big.height / 2)
         return self.finish(card)
+
+
+# where a court's head goes in its suit's shape on the Slab's card: its middle (x, y as fractions of the shape) and how
+# tall it stands against the shape, crown to chin
+MEDAL = {'blades': (.5, .45, .4), 'embers': (.5, .43, .56), 'tides': (.5, .5, .5), 'graves': (.5, .31, .5)}
+
+
+def _medallion(self, court, suit, rk, w):
+    """A court figure for the Slab's small card, set in a frame of its suit's shape as an ace's emblem is: a dark metal
+    rim, a thin gold line inside it, and the portrait's head and shoulders within. MEDAL says where the face sits in the
+    shape (x, y as fractions of it) and how wide the whole portrait is against it."""
+    S = SUIT[suit]
+    m = glyph(S['symbol'], round(w * 1.2), round(w * 1.12))             # as tall as the others, however narrow (a diamond)
+    fx, fy, hh = MEDAL[suit]
+    cx, y0, y1 = HEAD.get(f'{suit}_{rk}', HEAD['*'])
+    face = (cx, (y0 + y1) / 2)
+    k = m.height * hh / ((y1 - y0) * court.height)
+    art = court.convert('RGB').resize((round(court.width * k), round(court.height * k)), LANCZOS)
+    pic = Image.new('RGB', m.size, art.getpixel((2, 2)))
+    pic.paste(art, (round(m.width * fx - art.width * face[0]), round(m.height * fy - art.height * face[1])))
+    shrink = lambda f: m.filter(ImageFilter.MinFilter(2 * max(1, round(w * f)) + 1)).filter(ImageFilter.GaussianBlur(w * .004))
+    rim = mix(rgb(S['color']), (20, 18, 22), .55)
+    out = solid(m, rim)
+    put(out, solid(shrink(.028), rgb(L['court']['gold'])), 0, 0)
+    inner = shrink(.042)
+    shade = Image.new('L', m.size, 0)                      # a soft shadow inside the rim, so the picture sits in it
+    shade.paste(inner, (0, 0)); shade = ImageChops.subtract(inner, shrink(.075).filter(ImageFilter.GaussianBlur(w * .03)))
+    pic = pic.convert('RGBA'); pic.putalpha(inner)
+    put(out, pic, 0, 0)
+    put(out, solid(shade, (30, 20, 10, 110)), 0, 0)
+    return out
+
+
+# each painted court's head, measured off the painting as fractions of its part: its middle across, the top of its crown
+# or hair, and its chin (a long beard is cut short); '*' for one not listed
+HEAD = {'*': (.5, .03, .33),
+        'blades_j': (.45, .0, .28), 'blades_q': (.53, .01, .30), 'blades_k': (.5, .03, .36),
+        'embers_j': (.53, .03, .30), 'embers_q': (.47, .02, .33), 'embers_k': (.53, .03, .36),
+        'tides_j': (.47, .02, .33), 'tides_q': (.55, .04, .33), 'tides_k': (.47, .02, .42),
+        'graves_j': (.53, .03, .36), 'graves_q': (.5, .02, .35), 'graves_k': (.53, .03, .38)}
+Deck.medallion = _medallion
 
 
 def crown(rk, w):
@@ -637,7 +688,7 @@ def crown(rk, w):
     return m.resize((w, max(1, round(m.height * w / m.width))), LANCZOS)
 
 
-BOARD = {'width': 11.6, 'height': 13, 'rank_cap': .24, 'rank_w': .5, 'left': .07, 'top': .06, 'sigil': .21, 'pip': .5, 'crown': .64,
+BOARD = {'width': 11.6, 'height': 13, 'rank_cap': .24, 'rank_w': .5, 'left': .07, 'top': .06, 'sigil': .21, 'pip': .5, 'crown': .64, 'medal': .57,
          'right': .08, 'mid': .66, 'face': '#fbfaf6',
          'ink': {'blades': '#17171c', 'embers': '#c8141c', 'tides': '#c8141c', 'graves': '#17171c'}}
 
