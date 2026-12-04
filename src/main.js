@@ -381,7 +381,7 @@ function battle(node, saved) {
         <div class="row"><button class="chip hot" data-style="${f.style}">${STYLES[f.style].name}</button><button class="chip sk" id="fsk"></button>${f.traits.map(t => `<button class="chip" data-trait="${t}">${TRAITS[t].name}</button>`).join('')}</div>
         <div id="fbar">${bar(B.sides[1].hp, B.sides[1].max, 'fb')}</div>
         <div class="row frow"><span class="col"><span class="row"><span class="stat">${ic('s0')} ${f.atk}</span>${f.armor ? `<span class="stat">${ic('i-shield')} ${f.armor}</span>` : ''}</span><span id="fst" class="row"></span></span><span class="fhand" id="fhand"></span></div></div></div>
-    <div class="mid"><div class="slab" id="slab">${Array.from({ length: 25 }, (_, i) => `<div class="cell ${BT.isRim(i) ? 'rim' : ''}" data-c="${i}"></div>`).join('')}${BT.LINES.map((l, k) => `<i class="gauge" data-k="${k}" style="${gaugeAt(k)}"></i>`).join('')}</div></div>
+    <div class="mid"><div class="slab" id="slab">${Array.from({ length: 25 }, (_, i) => `<div class="cell ${BT.isRim(i) ? 'rim' : ''}" data-c="${i}"></div>`).join('')}</div></div>
     <div class="me"><div class="pic sock" id="hart"><img src="${heroImg(r.cls)}" alt=""></div>
       <div class="info"><div id="hbar">${bar(B.sides[0].hp, B.sides[0].max)}</div><div class="row"><div class="pips" id="pips"></div><span id="hst" class="row"></span></div></div>
       <div class="acts"><button class="rb" id="bskill"></button><button class="rb" id="bpot"></button></div></div>
@@ -404,23 +404,6 @@ function setCell(i, c, cls = '') {
   const el = $(`.cell[data-c="${i}"]`); if (!el) return;
   el.classList.toggle('sealed', !!(c && c.seal));
   el.innerHTML = c && !c.seal ? cardHTML(c, cls, true) : '';
-  gauges();
-}
-/** A stud on the Slab's rim for each line (rows at the right, columns below, diagonals at the lower corners): amber while the line wants
- *  two cards (a strike for whoever moves), red when it wants one; dark once it is struck, or while it wants more. A sealed line stays shut. */
-function gaugeAt(k) {
-  const mid = n => 2 + n * 18.78 + 8.84, rim = 96.3, lo = 0.5, pc = v => (v / 96.8 * 100).toFixed(2) + '%';   // em of the Slab inside its 1.6em border (.slab: padding 2em, cells 17.68em, gap 1.1em)
-  const [x, y] = k < 5 ? [rim, mid(k)] : k < 10 ? [mid(k - 5), rim] : k === 10 ? [rim, rim] : [lo, rim];
-  return `left:${pc(x)};top:${pc(y)}`;
-}
-function gauges() {                       // read from the stones as shown, not the battle (which runs ahead of the events still playing)
-  const cells = $$('#slab .cell'); if (cells.length < 25) return;
-  const has = cells.map(el => el.classList.contains('sealed') ? 's' : el.firstElementChild && el.firstElementChild.classList.contains('card') ? 'c' : '');
-  $$('.gauge').forEach(g => {
-    const l = BT.LINES[+g.dataset.k], sealed = l.some(i => has[i] === 's'), n = 5 - l.filter(i => has[i] === 'c').length;
-    g.className = 'gauge' + (sealed ? ' shut' : n === 1 ? ' hot' : n === 2 ? ' open' : '');
-    g.textContent = !sealed && (n === 1 || n === 2) ? n : '';
-  });
 }
 function statuses(S) {
   const o = [];
