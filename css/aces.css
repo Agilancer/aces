@@ -107,6 +107,8 @@ h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.05em}
 .stat{display:inline-flex;align-items:center;gap:.3rem;font-weight:700;font-size:1.3rem;color:#d9c9a0}
 .fhand{display:flex;gap:.3rem;font-size:.3rem;margin-left:auto;min-height:13em}
 .fhand .card{transition:transform .2s}.fhand .card.sel{transform:translateY(1.6em) scale(1.12);box-shadow:0 0 0 .3em #c83a2e,0 0 2em .4em rgba(220,60,40,.7)}
+.fhand .card.new{animation:fdeal .3s cubic-bezier(.2,.8,.3,1.2) backwards}@keyframes fdeal{from{transform:translateY(-5em) rotate(-8deg);opacity:0}}
+.hand .card.gone,.fhand .card.gone{animation:gone .42s ease-in forwards;pointer-events:none}
 .frow{flex-wrap:nowrap;align-items:flex-end}.col{display:flex;flex-direction:column;gap:.35rem;min-width:0}
 .chip.sk{color:#ffd9cf;border-color:#8a2a22;background:rgba(90,10,6,.55)}.chip.sk i{font-style:normal;font-weight:400;color:#e0a89a;margin-left:.2rem}
 .chip.sk.soon{color:#fff;border-color:#ff6a4a;background:rgba(170,30,16,.75);animation:glow 1s infinite}.chip.sk.soon i{color:#ffd9cf}

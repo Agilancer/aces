@@ -55,9 +55,14 @@ function mkSide(d, isHero) {
   };
 }
 
+// Each event carries how the fighters stood when it was told (`ui`: both hands, ailments, resolve, the foe's turns), so the
+// screen can show a change as its event plays and not before: the battle itself is already at the end of the move.
+const look = B => ({ hand: B.sides.map(S => S.hand.slice()), st: B.sides.map(S => ({ ...S.st, burn: S.st.burn && { ...S.st.burn } })), res: B.sides.map(S => S.res), turns: B.sides[1].turns });
+function told(B, ev = []) { const push = ev.push; ev.push = (...es) => { for (const e of es) e.ui ||= look(B); return push.apply(ev, es); }; return ev; }
+
 export function newBattle(hero, foe, R) {
   const B = { R, board: Array(25).fill(null), deck: freshDeck(R), burned: [], sides: [mkSide(hero, true), mkSide(foe, false)], turn: 0, left: 0, strikes: 0, laid: 0, pend: null, struck: false, passes: 0, over: -1, round: 0, deal: 0 };
-  const ev = [];
+  const ev = told(B);
   deal(B, ev);
   for (const S of B.sides) { for (let i = 0; i < (S.perks.startWild || 0); i++) S.hand.push(hollow()); fill(B, S); if (S.perks.firstBlood) S.st.mark = 1; }
   if (B.sides[1].perks.quick) B.turn = 1;
@@ -190,7 +195,7 @@ export const hasMove = B => B.sides[B.turn].hand.length > 0 && RIM.some(i => can
 
 /** Lay a card from the hand of whoever's turn it is. Returns the events for the UI to play. */
 export function place(B, cardId, cell) {
-  const ev = [], w = B.turn, S = B.sides[w];
+  const ev = told(B), w = B.turn, S = B.sides[w];
   const hi = S.hand.findIndex(c => c.id === cardId);
   if (hi < 0 || !canPlace(B, cell)) return ev;
   const c = S.hand.splice(hi, 1)[0];
@@ -239,7 +244,7 @@ export function takeBack(B) {
 }
 
 /** End the turn. A card still waiting for its second goes back to the hand; a turn with no strike is a pass. */
-export function endTurn(B, ev = []) {
+export function endTurn(B, ev = told(B)) {
   if (B.over >= 0) return ev;
   const S = B.sides[B.turn];
   if (B.pend != null) { const cell = B.pend; takeBack(B); ev.push({ t: 'back', cell }); }
@@ -255,7 +260,7 @@ export function endTurn(B, ev = []) {
 /** Throw the whole hand away for a new one. Only before laying anything; it ends the turn (a quick hand, `sleight`, deals anew and plays on, once a turn). */
 export const canRedraw = B => B.over < 0 && B.laid === 0 && !B.redrawn;
 export function redraw(B) {
-  const ev = []; if (!canRedraw(B)) return ev;
+  const ev = told(B); if (!canRedraw(B)) return ev;
   const S = B.sides[B.turn];
   B.burned.push(...S.hand.filter(c => !c.w)); const keep = S.hand.filter(c => c.w); S.hand = keep;
   ev.push({ t: 'redraw', w: B.turn });
@@ -268,7 +273,7 @@ export function canSkill(B) {
   return !!k && B.over < 0 && B.turn === 0 && S.res >= k.cost && B.pend == null && (S.skill !== 'bloodlust' || B.strikes > 0);
 }
 export function useSkill(B, cell) {
-  const ev = [], S = B.sides[0], k = SKILLS[S.skill];
+  const ev = told(B), S = B.sides[0], k = SKILLS[S.skill];
   if (!canSkill(B)) return ev;
   if (k.target && !isCard(B.board[cell])) return ev;
   S.res -= k.cost;
@@ -286,7 +291,7 @@ export function useSkill(B, cell) {
   return ev;
 }
 export function usePotion(B) {
-  const ev = [], S = B.sides[0];
+  const ev = told(B), S = B.sides[0];
   if (B.over >= 0 || B.turn !== 0 || S.potions <= 0 || S.hp >= S.max) return ev;
   S.potions--; ev.push({ t: 'potion' }); mend(B, 0, S.max * 0.35, ev);
   return ev;
@@ -369,7 +374,7 @@ export function think(B, cunning = B.sides[B.turn].cunning) {
 
 /** Play one whole turn for the side to move with `think` (the foe; and the hero in the headless checks). */
 export function autoTurn(B, opts = {}) {
-  const ev = [], w = B.turn, S = B.sides[w];
+  const ev = told(B), w = B.turn, S = B.sides[w];
   if (S.isHero && opts.skills !== false) {
     const k = SKILLS[S.skill];
     if (S.potions > 0 && S.hp < S.max * 0.4) ev.push(...usePotion(B));

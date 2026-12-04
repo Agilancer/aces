@@ -371,7 +371,7 @@ function battle(node, saved) {
     B = { ...saved, R: rng(saved.R) };
     reserveIds(Math.max(0, ...[...B.board, ...B.deck, ...B.burned, ...B.sides.flatMap(S => S.hand)].filter(c => c && c.id).map(c => c.id)));
   } else ({ B, ev } = BT.newBattle(RUN.heroSide(r), f, rng((r.seed ^ (r.n++ * 2654435761)) | 0)));
-  G.node = node; G.B = B; save(); G.sel = null; G.aim = false; G.busy = true;   // (a fight resumed from a save comes here without passing `enter`)
+  G.node = node; G.B = B; save(); G.sel = null; G.aim = false; G.busy = true; G.res = null;   // (a fight resumed from a save comes here without passing `enter`)
   music(f.kind === 'boss' ? 'boss' : 'fight');
   const ch = RUN.chapterOf(r);
   show(`<div class="bg" style="background-image:url(${A}tex/${ch.tex}.png)"></div>
@@ -388,7 +388,7 @@ function battle(node, saved) {
     <div class="hand" id="hand"></div>
     <div class="bot"><button class="btn" id="bredraw">Redraw</button><span class="say" id="say"></span><button class="btn primary" id="bend">Pass</button></div>`, 'battle');
   creature($('#fart canvas'), f.idx);
-  sync(true);
+  sync();
   app.firstChild.onclick = e => { if (Date.now() - dragged < 350) return; onTap(e); };
   dragging($('#hand'));
   (async () => {
@@ -405,31 +405,44 @@ function setCell(i, c, cls = '') {
   el.classList.toggle('sealed', !!(c && c.seal));
   el.innerHTML = c && !c.seal ? cardHTML(c, cls, true) : '';
 }
-function statuses(S) {
+function statuses(st) {
   const o = [];
-  if (S.st.burn) o.push(`<span class="stt burn">${ic('s1')} ${S.st.burn.d} × ${S.st.burn.t}</span>`);
-  if (S.st.frozen) o.push(`<span class="stt chill">${ic('i-snow')} Frozen</span>`);
-  else if (S.st.chill) o.push(`<span class="stt chill">${ic('i-snow')} −${Math.min(2, S.st.chill) * 25}%</span>`);
-  if (S.st.guard) o.push(`<span class="stt guard">${ic('i-shield')} ${S.st.guard}</span>`);
-  if (S.st.mark) o.push(`<span class="stt mark">${ic('i-mark')} × 2</span>`);
+  if (st.burn) o.push(`<span class="stt burn">${ic('s1')} ${st.burn.d} × ${st.burn.t}</span>`);
+  if (st.frozen) o.push(`<span class="stt chill">${ic('i-snow')} Frozen</span>`);
+  else if (st.chill) o.push(`<span class="stt chill">${ic('i-snow')} −${Math.min(2, st.chill) * 25}%</span>`);
+  if (st.guard) o.push(`<span class="stt guard">${ic('i-shield')} ${st.guard}</span>`);
+  if (st.mark) o.push(`<span class="stt mark">${ic('i-mark')} × 2</span>`);
   return o.join('');
+}
+/** Both hands, the ailments, the resolve and the foe's next skill as they stood at an event (its `ui`), or as the battle stands now. */
+function look(u, fsk = true, deal = false) {
+  const B = G.B; if (!B || !$('#hand')) return;
+  u ||= { hand: B.sides.map(S => S.hand), st: B.sides.map(S => S.st), res: B.sides.map(S => S.res), turns: B.sides[1].turns };
+  const H = B.sides[0], mine = B.turn === 0 && !G.busy && B.over < 0, k = BT.SKILLS[H.skill], res = G.res = u.res[0];
+  const put = (el, html) => { if (el.dataset.k !== html) { el.dataset.k = html; el.innerHTML = html; } };
+  put($('#hst'), statuses(u.st[0])); put($('#fst'), statuses(u.st[1]));
+  put($('#pips'), Array.from({ length: BT.RES_MAX }, (_, i) => `<i class="${i < res ? 'on' : ''} ${i < k.cost ? 'need' : ''} ${i === k.cost - 1 ? 'cost' : ''}"></i>`).join(''));
+  const fill = $('#bskill s'); if (fill) fill.style.transform = `scaleY(${Math.min(1, res / k.cost)})`;
+  const fh = $('#fhand'), fhad = new Set($$('.card', fh).map(e => e.dataset.id));
+  if (fh.dataset.k !== u.hand[1].map(c => c.id).join()) { fh.dataset.k = u.hand[1].map(c => c.id).join(); fh.innerHTML = u.hand[1].map(c => cardHTML(c, fhad.has(String(c.id)) ? '' : 'new', true)).join(''); }
+  if (fsk) {
+    const nx = BT.nextFoeSkill({ sides: [H, { ...B.sides[1], turns: u.turns }] }), el = $('#fsk');
+    if (nx) { el.dataset.fsk = nx.id; el.classList.toggle('soon', nx.in === 1); el.innerHTML = `${BT.FOE_SKILLS[nx.id].name} <i>${nx.in === 1 ? 'next turn' : 'in ' + nx.in}</i>`; } else el.hidden = true;
+  }
+  const hand = $('#hand'), had = new Set($$('.card', hand).map(e => e.dataset.id)), hk = u.hand[0].map(c => c.id).join() + '/' + G.sel;
+  hand.className = `hand n${u.hand[0].length} ${mine ? '' : 'off'}`;
+  if (deal || hand.dataset.k !== hk) { hand.dataset.k = hk; hand.innerHTML = u.hand[0].map(c => cardHTML(c, (c.id === G.sel ? 'sel ' : '') + (deal || !had.has(String(c.id)) ? 'new' : ''))).join(''); }
 }
 /** Bring everything but the Slab in line with the battle (the Slab is moved by the events as they play). */
 function sync(deal) {
   const B = G.B; if (!B || !$('#hand')) return;
   const H = B.sides[0], F = B.sides[1], mine = B.turn === 0 && !G.busy && B.over < 0, k = BT.SKILLS[H.skill];
-  // while a move plays, its 'hurt' and 'heal' events move the bars: the battle already holds where they will end
+  // while a move plays, its events move the bars, the hands, the ailments and the resolve: the battle already holds where they will end
   if (!G.busy) { setBar($('#hbar .bar'), H.hp, H.max); setBar($('#fbar .bar'), F.hp, F.max); }
-  $('#hst').innerHTML = statuses(H); $('#fst').innerHTML = statuses(F);
-  $('#pips').innerHTML = Array.from({ length: BT.RES_MAX }, (_, i) => `<i class="${i < H.res ? 'on' : ''} ${i < k.cost ? 'need' : ''} ${i === k.cost - 1 ? 'cost' : ''}"></i>`).join('');
-  $('#fhand').innerHTML = F.hand.map(c => cardHTML(c, '', true)).join('');
-  const nx = BT.nextFoeSkill(B), fsk = $('#fsk');
-  if (nx) { fsk.dataset.fsk = nx.id; fsk.classList.toggle('soon', nx.in === 1); fsk.innerHTML = `${BT.FOE_SKILLS[nx.id].name} <i>${nx.in === 1 ? 'next turn' : 'in ' + nx.in}</i>`; } else fsk.hidden = true;
   $('.top .where').textContent = `Stop ${stopNo(G.run, G.run.row + 1)} · Round ${B.deal}`;
-  const hand = $('#hand'), had = new Set($$('.card', hand).map(e => e.dataset.id));
-  hand.className = `hand n${H.hand.length} ${mine ? '' : 'off'}`;
-  hand.innerHTML = H.hand.map(c => cardHTML(c, (c.id === G.sel ? 'sel ' : '') + (deal || !had.has(String(c.id)) ? 'new' : ''))).join('');
-  const bs = $('#bskill'); bs.innerHTML = `<s style="transform:scaleY(${Math.min(1, H.res / k.cost)})"></s>${skillIcon(G.run.cls)}<span>${k.name}</span><u class="res">${k.cost}</u>`; bs.disabled = !mine || !BT.canSkill(B); bs.classList.toggle('arm', G.aim); bs.classList.toggle('on', !bs.disabled);
+  const bs = $('#bskill'); bs.innerHTML = `<s style="transform:scaleY(${Math.min(1, (G.busy && G.res != null ? G.res : H.res) / k.cost)})"></s>${skillIcon(G.run.cls)}<span>${k.name}</span><u class="res">${k.cost}</u>`;
+  if (!G.busy || deal) look(null, true, deal);
+  bs.disabled = !mine || !BT.canSkill(B); bs.classList.toggle('arm', G.aim); bs.classList.toggle('on', !bs.disabled);
   const bp = $('#bpot'); bp.innerHTML = `<img src="${A}ui/potion_red.png" alt=""><span>Draught</span><u>${H.potions}</u>`; bp.disabled = !mine || H.potions <= 0 || H.hp >= H.max;
   $('#bredraw').disabled = !mine || !BT.canRedraw(B);
   $('#bend').disabled = !mine; $('#bend').textContent = B.struck ? 'End Turn' : 'Pass';
@@ -577,15 +590,18 @@ async function play(ev, foe) {
   // the bars follow the events, not the finished battle: walk life back to where it stood before them
   const hp = [B.sides[0].hp, B.sides[1].hp];
   for (let i = ev.length - 1; i >= 0; i--) { const e = ev[i]; if (e.t === 'hurt') hp[e.w] += e.n; else if (e.t === 'heal') hp[e.w] -= e.n; }
-  for (const e of ev) {
+  for (let j = 0; j < ev.length; j++) {
+    const e = ev[j], after = () => look(ev[j + 1] && ev[j + 1].ui);
     if (!$('#slab') || G.B !== B) return;
+    // the hands, ailments and resolve as they stood when this was told (a foe's card is lifted from its hand below; its skill's count moves once it is used)
+    if (!(e.t === 'place' && e.w === 1) && e.t !== 'redraw') look(e.ui, !(e.t === 'turn' && e.w === 1));
     switch (e.t) {
       case 'turn':
         if (e.w === 1) $$('#slab .card.fresh').forEach(c => c.classList.remove('fresh'));
-        if (e.w === 0 && B.over < 0) { sync(true); await banner('Your Turn', '', 'turn', 520); }
+        if (e.w === 0 && B.over < 0) { sync(); await banner('Your Turn', '', 'turn', 520); }
         break;
       case 'place':
-        if (e.w === 1) { const b = $(`#fhand .card[data-id="${e.card.id}"]`); if (b) { b.classList.add('sel'); await wait(260); b.remove(); } await wait(120); }
+        if (e.w === 1) { const b = $(`#fhand .card[data-id="${e.card.id}"]`); if (b) { b.classList.add('sel'); await wait(260); b.remove(); } look(e.ui); await wait(120); }
         else $$('#slab .card.fresh').forEach(c => c.classList.remove('fresh'));
         setCell(e.cell, e.card, e.w === 1 ? 'in fresh' : 'in'); sfx('place'); await wait(e.w === 1 ? 520 : 170);
         break;
@@ -626,7 +642,7 @@ async function play(ev, foe) {
         if (e.id === 'seal') for (const i of e.cells) { setCell(i, { seal: 1 }); await wait(160); }
         if (e.id === 'jumble') { for (const [i] of e.cells) { const c = $(`.cell[data-c="${i}"] .card`); if (c) c.classList.add('gone'); } await wait(400); for (const [i, c] of e.cells) setCell(i, c, 'in'); sfx('place'); }
         if (e.id === 'filch' && e.card) { const c = $(`#hand .card[data-id="${e.card.id}"]`); if (c) c.classList.add('gone'); float(0, 'Stolen', 'note'); await wait(420); }
-        sync(); G.busy = true; await wait(250);
+        after(); await wait(250);
         break; }
       case 'hurt':
         hp[e.w] -= e.n; setBar(bars[e.w], Math.max(0, hp[e.w]), B.sides[e.w].max);
@@ -639,13 +655,14 @@ async function play(ev, foe) {
       case 'heal': hp[e.w] += e.n; setBar(bars[e.w], hp[e.w], B.sides[e.w].max); float(e.w, '+' + e.n, 'heal'); sfx('heal'); await wait(260); break;
       case 'status': float(e.w, { burn: 'Burning', chill: 'Chilled', frozen: 'Frozen' }[e.s], e.s === 'burn' ? 'note burn' : 'ice'); sfx(e.s === 'burn' ? 'fire' : 'cold'); await wait(200); break;
       case 'frozen': float(e.w, 'Frozen: turn lost', 'ice'); sfx('cold'); await wait(700); break;
-      case 'redraw': sfx('ui_open'); if (e.w === 0) $('#hand').innerHTML = ''; await wait(250); break;
+      case 'redraw': sfx('ui_open'); $$(e.w === 0 ? '#hand .card' : '#fhand .card').forEach(c => c.classList.add('gone')); await wait(300); look(e.ui); await wait(100); break;
       case 'skill': float(0, BT.SKILLS[e.id].name, 'note'); sfx(e.id === 'heal' ? 'holy' : e.id === 'immolate' ? 'fire' : e.id === 'exhume' ? 'shadow' : 'buff'); await wait(350); break;
       case 'potion': sfx('potion'); await wait(150); break;
       case 'over': await wait(200); break;
     }
   }
   // the events told the whole story; make sure of it
+  look();
   for (let i = 0; i < 25; i++) { const c = B.board[i], el = $(`.cell[data-c="${i}"]`); if (!el) break; const has = !!$('.card', el); if (!!(c && !c.seal) !== has || el.classList.contains('sealed') !== !!(c && c.seal)) setCell(i, c); }
 }
 
