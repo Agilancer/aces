@@ -287,14 +287,6 @@ p.won{text-align:center;margin:0}.won .stars{font-size:3rem;gap:.4rem}
 .chest.closed{width:10.9em;height:10.6em;background-position:-35.7em 0.0em}
 .chest.pop{animation:drop .35s cubic-bezier(.2,.8,.3,1.3)}
 
-/* ---- the Slab's rim: a stud at the end of every line (main.js gauges) */
-.gauge{position:absolute;z-index:3;width:1.46em;height:1.46em;margin:-.73em 0 0 -.73em;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;
-  font:900 3em/1 var(--head);color:#2a1604;pointer-events:none;transform:scale(.8);
-  background:radial-gradient(circle at 40% 35%,#5d5243,#221c16 70%);box-shadow:0 .05em .12em #000,inset 0 0 0 .06em #0008;transition:background .25s,box-shadow .25s,transform .25s}
-.gauge.open{background:radial-gradient(circle at 40% 35%,#ffe39a,#e08a1c 70%);box-shadow:0 0 .35em .08em rgba(255,170,50,.85),inset 0 0 0 .06em #6a3a08;transform:scale(1.1)}
-.gauge.hot{background:radial-gradient(circle at 40% 35%,#ffb0a0,#d0302a 70%);color:#2a0402;box-shadow:0 0 .45em .12em rgba(255,60,40,.9),inset 0 0 0 .06em #5a0806;transform:scale(1.2);animation:hotg 1.1s infinite}
-.gauge.shut{background:radial-gradient(circle at 40% 35%,#7a2622,#2a0806 70%);opacity:.8}
-@keyframes hotg{50%{box-shadow:0 0 .7em .2em rgba(255,80,50,1),inset 0 0 0 .06em #5a0806}}
 /* the foe's last cards, until you lay one: a red edge (yours, still to be taken back, wear a blue one) */
 .cell .card.fresh{box-shadow:inset 0 0 0 .22em #f9f1dc,0 0 0 .28em #c83a2e,0 0 1.2em .2em rgba(220,60,40,.55)}
 .suitrow .sd{flex:none;display:flex;align-items:center;justify-content:center;width:3.2rem;height:3.2rem;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f6ecd2,#cdb98a);box-shadow:0 0 0 1px #2a2114,0 .2rem .4rem #000}
