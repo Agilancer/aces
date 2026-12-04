@@ -1,0 +1,155 @@
+{
+ "kit_version": 1,
+ "made": "2026-12-03 17:14:35",
+ "parts": {
+  "face_frame": {
+   "file": "parts/face_frame.webp",
+   "size": "1024x1536",
+   "bytes": 457488,
+   "sha1": "6eab5ff551dd396e59f3e9b46e2ed620eb88b211"
+  },
+  "pip_blades": {
+   "file": "parts/pip_blades.webp",
+   "size": "1024x1024",
+   "bytes": 230742,
+   "sha1": "cb43718736393e9d241d215d5f1d009323d3138d"
+  },
+  "pip_embers": {
+   "file": "parts/pip_embers.webp",
+   "size": "1024x1024",
+   "bytes": 346882,
+   "sha1": "5a9a8687e2e366e90565c515ba1163f0bfab72a1"
+  },
+  "pip_tides": {
+   "file": "parts/pip_tides.webp",
+   "size": "1024x1024",
+   "bytes": 172822,
+   "sha1": "f18a7098a824d0ff1d5b3e19ff87272981c9a121"
+  },
+  "pip_graves": {
+   "file": "parts/pip_graves.webp",
+   "size": "1024x1024",
+   "bytes": 342354,
+   "sha1": "246cd08ffb2173d2c845d56fb17f7f3e5096e00a"
+  },
+  "ace_blades": {
+   "file": "parts/ace_blades.webp",
+   "size": "1024x1024",
+   "bytes": 327288,
+   "sha1": "13fa116a064dbaa3dd4afca814b12b975e659d08"
+  },
+  "ace_embers": {
+   "file": "parts/ace_embers.webp",
+   "size": "1024x1024",
+   "bytes": 447654,
+   "sha1": "2d5b0e10c4f6cf9c7a3d56288996631af0a59b1c"
+  },
+  "ace_tides": {
+   "file": "parts/ace_tides.webp",
+   "size": "1024x1024",
+   "bytes": 273196,
+   "sha1": "f6e0307342cb201d9db6a9e344b0d3f34e362264"
+  },
+  "ace_graves": {
+   "file": "parts/ace_graves.webp",
+   "size": "1024x1024",
+   "bytes": 401694,
+   "sha1": "542e069db85cfc3ec04eebc63fbe1121bd1c0083"
+  },
+  "court_blades_j": {
+   "file": "parts/court_blades_j.webp",
+   "size": "1024x1024",
+   "bytes": 465820,
+   "sha1": "432ab8179aec017383ef663c77bbe5095deb8f19"
+  },
+  "court_blades_q": {
+   "file": "parts/court_blades_q.webp",
+   "size": "1024x1024",
+   "bytes": 463808,
+   "sha1": "d94d187b993704765a9adfa38be1ff729410e16c"
+  },
+  "court_blades_k": {
+   "file": "parts/court_blades_k.webp",
+   "size": "1024x1024",
+   "bytes": 400430,
+   "sha1": "d128887adc703d955e329f448e683ade95dabc18"
+  },
+  "court_embers_j": {
+   "file": "parts/court_embers_j.webp",
+   "size": "1024x1024",
+   "bytes": 401772,
+   "sha1": "813a82100a84434e25c2ca1ac8e9ddc0f0f2b234"
+  },
+  "court_embers_q": {
+   "file": "parts/court_embers_q.webp",
+   "size": "1024x1024",
+   "bytes": 472380,
+   "sha1": "f08574b884a9b0dc1974ea42fcf9736076280853"
+  },
+  "court_embers_k": {
+   "file": "parts/court_embers_k.webp",
+   "size": "1024x1024",
+   "bytes": 530884,
+   "sha1": "a3a2b9f158dad4df03dfe27404afc08114047ff4"
+  },
+  "court_tides_j": {
+   "file": "parts/court_tides_j.webp",
+   "size": "1024x1024",
+   "bytes": 505002,
+   "sha1": "349cde0a61301694d231bd3851cdd40da6e9dfa7"
+  },
+  "court_tides_q": {
+   "file": "parts/court_tides_q.webp",
+   "size": "1024x1024",
+   "bytes": 498002,
+   "sha1": "ecec4b43f9afa9d8a5d6c53374af625be782e529"
+  },
+  "court_tides_k": {
+   "file": "parts/court_tides_k.webp",
+   "size": "1024x1024",
+   "bytes": 554264,
+   "sha1": "bd71a5da2a2b45f1727a855a4c8062d5a7e8bb5d"
+  },
+  "court_graves_j": {
+   "file": "parts/court_graves_j.webp",
+   "size": "1024x1024",
+   "bytes": 497846,
+   "sha1": "86fec4cb975a3cc7b299d6f041941c464b438845"
+  },
+  "court_graves_q": {
+   "file": "parts/court_graves_q.webp",
+   "size": "1024x1024",
+   "bytes": 492990,
+   "sha1": "a11367b5c25a1d53cced544e15ea14fb4278b410"
+  },
+  "court_graves_k": {
+   "file": "parts/court_graves_k.webp",
+   "size": "1024x1024",
+   "bytes": 495696,
+   "sha1": "71719abbbc081a08a3ee6123249aa48ad1f41e96"
+  },
+  "joker_big": {
+   "file": "parts/joker_big.webp",
+   "size": "1024x1536",
+   "bytes": 583480,
+   "sha1": "1aefcc930c25975910fefe254ae288603284edf1"
+  },
+  "joker_little": {
+   "file": "parts/joker_little.webp",
+   "size": "1024x1536",
+   "bytes": 327066,
+   "sha1": "3bb1ab8959827f671772965dd40c6f2e44b98ca4"
+  },
+  "back": {
+   "file": "parts/back.webp",
+   "size": "1024x1536",
+   "bytes": 666804,
+   "sha1": "e94fe824aa51d351ff61cd63e791ad45b6727b37"
+  }
+ },
+ "overrides": {},
+ "missing_required": [],
+ "warnings": [],
+ "errors": [],
+ "shrunk": true
+}
