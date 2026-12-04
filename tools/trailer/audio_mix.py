@@ -111,6 +111,9 @@ def main(cues_path, out):
     duck = 1 / (1 + 1.1 * np.maximum(0, env - .25))
     dk = np.interp(np.arange(N), np.arange(nb) * blk + blk / 2, duck).astype(np.float32)
     dk[int(16.0 * SR):int(18.3 * SR)] = 1                        # no duck under the drop
+    # ...but the drop's foe dies on 18.04: the music steps back 4 dB for 120 ms so the death cuts through
+    d4 = 10 ** (-4 / 20); ia, ib = int(18.03 * SR), int(18.15 * SR); at, rl = int(.01 * SR), int(.06 * SR)
+    dk[ia:ib] = d4; dk[ia - at:ia] = np.linspace(1, d4, at); dk[ib:ib + rl] = np.linspace(d4, 1, rl)
     # hard silence, music and effects, before the drop and before the title
     sil = np.ones(N, np.float32)
     for a, b, fd in ((15.62, 15.995, .08), (51.74, 51.995, .03)):
@@ -129,6 +132,11 @@ def main(cues_path, out):
         gr[j] = s
     gain = np.interp(np.arange(N), np.arange(nb) * blk + blk / 2, gr).astype(np.float32)
     mix = mix * gain[:, None]
+    # a breath before the drop's foe dies, after the limiter so it is not given back: the mix sinks 6 dB over
+    # 17.80-18.02 and comes back on 18.04, so the death lands as a jump
+    pre = np.ones(N, np.float32); ia, ib, ic = int(17.80 * SR), int(18.02 * SR), int(18.035 * SR)
+    pre[ia:ib] = np.linspace(1, 10 ** (-6 / 20), ib - ia); pre[ib:ic] = np.linspace(10 ** (-6 / 20), 1, ic - ib)
+    mix *= pre[:, None]
     print('limiter: max reduction', round(float(20 * np.log10(gr.min())), 1), 'dB; frames reduced >3 dB', int((gr < .708).sum()))
     mix = np.tanh(mix / .95) * .95
     w = wave.open(out, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(mix, -1, 1) * 32767).astype('<i2').tobytes()); w.close()

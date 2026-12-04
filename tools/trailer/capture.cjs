@@ -75,6 +75,9 @@ async function clip(b, name, url, fn, { dsf = 3, pre = 700 } = {}) {
   fs.rmSync(`cap/${name}`, { recursive: true, force: true });
   const S = await L.openGame(b, H + url, { dsf, setup: L.hdCards });
   await S.page.addStyleTag({ content: '#say{visibility:hidden!important}' });
+  // the game's own damage floats stay in the page (their text drives the edit's timing) but are not painted: the edit
+  // draws that same number at that same moment, so a blow shows one number. Status words (Burning, Frozen) still show.
+  await S.page.addStyleTag({ content: '#fart .float.dmg, .me .float.dmg{opacity:0!important}' });
   S.frame = 0; S.f0 = 0; S.metaLog = []; S.lays = {}; const taps = [];
   if (pre) await L.advance(S, pre);
   await fn(S, taps);

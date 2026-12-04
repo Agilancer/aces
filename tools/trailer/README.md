@@ -4,9 +4,11 @@ A 60 s portrait launch trailer: 1080x1920, 30 fps, H.264 with AAC, mastered to -
 "Oh No, Robot Insects" from VECTORCLAD.
 
 Every gameplay shot is the game itself. Each clip is captured frame by frame under a fake clock, with real rules and real
-foes. A clip's opening table and hands are staged, and the staged foes keep their own traits and skills. The compositor
-draws the trailer one frame at a time as a pure function of the frame number, locked to the song's beat grid (120 BPM,
-beats at 0.04 + 0.5k s).
+foes. A clip's opening table and hands are staged, and the staged foes keep their own traits and skills. The game's own
+damage floats stay in the page but are not painted: the compositor draws each blow's number itself, at the same moment,
+over the same portrait, so a blow shows one number. Status words (Burning, Frozen) are left as the game draws them.
+The compositor draws the trailer one frame at a time as a pure function of the frame number, locked to the song's beat
+grid (120 BPM, beats at 0.04 + 0.5k s).
 
 ```bash
 tools/trailer/make.sh /path/to/vectorclad            # -> dist/trailer/trailer.mp4 (about 15 min of captures, 10 of render)
