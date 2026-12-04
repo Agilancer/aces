@@ -306,14 +306,15 @@ function dmgNum(t, t0, x, y, str, { size = 160, col = 'rgba(255,60,20,.95)', sig
   text(sign + str, x, y - 60 * E.out2(clamp(d / 1.3)), { size, weight: 900, fill: 'gold', track: 0, alpha: 1 - seg(t, t0 + life * .62, t0 + life), scale: lerp(2.2, 1, E.out5(clamp(d / .16))), glowCol: col, glowR: 46, maxW: 3000 });
 }
 /** The blow lands on the foe: light on its portrait, a ring, sparks; the number at the portrait's right edge, clear of the game's own words. */
-function foeHit(t, t0, c, cam, dmg, { col = '255,150,60', big = 1, L = lay(c), life = 1.3 } = {}) {
+function foeHit(t, t0, c, cam, dmg, { col = '255,150,60', big = 1, L = lay(c), life = 1.3, dx = 0, dy = 0 } = {}) {
   if (!L || t < t0 || t > t0 + 1.4) return;
   const [x, y] = scr(cam, ...mid(L.fart)), sc = cam.z / .92;
   const p = seg(t, t0, t0 + .45);
   if (p < 1) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - E.out2(p)) * .95; const r = 380 * big * Math.min(2, sc); g.drawImage(glow(`rgba(${col},1)`), x - r, y - r, r * 2, r * 2); g.restore(); }
   ring(t, t0, x, y, { col, r0: 60, r1: 580 * big * Math.min(2, sc), dur: .55, w: 22 });
   sparks(t, t0, x, y, { col: `rgba(${col},1)`, n: 70, v: 1500 * big, seed: 70 + Math.round(t0 * 10) % 13 });
-  dmgNum(t, t0, x, y + 45 * Math.min(2, sc), dmg, { size: 140 * Math.min(1.6, Math.sqrt(sc)), life });
+  const ns = 140 * Math.min(1.6, Math.sqrt(sc)), half = textW('−' + dmg, ns, 900, 0) / 2;
+  dmgNum(t, t0, clamp(x + dx, 70 + half, W - 70 - half), y + 45 * Math.min(2, sc) + dy, dmg, { size: ns, life });
 }
 /** The hero is struck: the number by the hero's portrait. */
 function heroHit(t, t0, c, cam, dmg, L = lay(c)) {
@@ -393,18 +394,21 @@ function build() {
 
   // ======================= 0. THE TITLE: the game's own title screen; the logo lands on the first beat ============
   {
-    const c = 'title', nT = nOf(c), NJ = [810, 2367], FAN = [810, 1450];
+    const c = 'title', nT = nOf(c), NJ = [810, 2367], FAN = [810, 1380];
     cue(0.04, 'boom', .9); cue(0.04, 'slam', .8); cue(0.04, 'shimmer', .7); cue(0, 'drone', 1);
     for (let i = 0; i < 5; i++) cue(.3 + i * .07, 'place', .55, 1.1 + i * .04);
-    cue(1.54, 'ui_click', 1.2); cue(1.54, 'thump', .6); cue(1.66, 'whoosh', .7, 1.2);
+    cue(1.04, 'thump', .7); cue(1.04, 'whoosh', .4, 1.3); cue(1.54, 'ui_click', 1.2); cue(1.54, 'thump', .6); cue(1.66, 'whoosh', .7, 1.2);
     HITS.push([0.04, 16, 7]);
     S(0, 2.0, (t) => {
       // the capture: the logo stands from its first frame; the fan comes in over its first half second
       const k = t < .3 ? 0 : Math.min(nT - 1, (t - .3) * FPS);
       const push = E.io3(seg(t, 1.62, 2.0));
-      const z = lerp(1.12, 1.0, E.out3(seg(t, .04, .7))) * (1 + .02 * seg(t, .7, 1.6)) * lerp(1, 2.6, push);
+      const z = lerp(1.16, 1.0, E.out3(seg(t, 0, .3))) * (1 + .03 * seg(t, .3, 1.6)) * lerp(1, 2.4, push);
       const cam = { z, cx: lerp(.5, FAN[0] / FW, push), cy: lerp(.5, FAN[1] / FH, push) };
       clip(c, k, { ...cam, filter: `contrast(1.06) saturate(1.1)${push > .1 ? ` blur(${(push * 6).toFixed(1)}px)` : ''}`, taps: false });
+      // the menu's buttons stay dark until New Journey is pressed: the first second is the logo and the cards
+      const bd = .85 * (1 - E.io2(seg(t, 1.22, 1.46))) * (1 - push);
+      if (bd > 0) { const gr = g.createLinearGradient(0, 1500, 0, 1640); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${bd.toFixed(3)})`); g.fillStyle = gr; g.fillRect(0, 1500, W, 140); g.fillStyle = `rgba(0,0,0,${bd.toFixed(3)})`; g.fillRect(0, 1640, W, H - 1640); }
       flash(t, .04, .45, '#ffe6c0', .6);
       ring(t, .04, W / 2, 420, { col: '255,190,120', r1: 1100, w: 26, dur: .8 });
       sparks(t, .04, W / 2, 420, { n: 90, seed: 12, v: 1600, dur: 1.2 });
@@ -418,26 +422,30 @@ function build() {
         g.restore();
         if (d > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .6 * (1 - p); g.drawImage(glow('rgba(255,180,80,1)'), x - 420, y - 160, 840, 320); g.restore(); }
       }
-      fill('#fff', .9 * E.in3(seg(t, 1.86, 2.0)), 'lighter');
+      fill('#fff', .55 * E.in3(seg(t, 1.86, 2.0)), 'lighter');
+      band(t, 1.04, 3.96, 1300, BAND[1], .88);
+      sup('POKER HANDS', t, 1.04, 3.96, 1402, { size: 92, from: 1.3, noblur: true });
+      sup('ARE YOUR ATTACKS', t, 1.14, 3.96, 1484, { size: 80, from: 1.3, glowCol: 'rgba(255,110,30,.7)' });
     });
   }
   // ======================= 1. THE HOOK: four aces on the long diagonal, and the champion falls ==================
   {
     const O = 2.0, c = 'hook', e = evs(c);
-    const K = [[O, e.tp(1) - 2], [O + .53, e.tp(3)], [O + .62, e.lit], [O + .8, e.lit5], [O + 1.06, e.lit5 + 2], [O + 1.07, e.ban], [O + 1.36, e.ban + 9], [O + 1.54, e.hit], [O + 2.04, e.hit + 26]];
-    const f = RM(K), tH = O + 1.54, tA = RMinv(K, e.tp(1)), tB = RMinv(K, e.tp(3));
+    const K = [[O, e.tp(1) - 2], [O + .29, e.tp(3)], [O + .36, e.lit], [O + .54, e.lit5], [O + .79, e.lit5 + 2], [O + .8, e.ban], [O + .98, e.ban + 8], [O + 1.04, e.hit], [O + 2.04, Math.min(e.hit + 42, e.modal - 1)]];
+    const f = RM(K), tH = O + 1.04, tD = RMinv(K, e.hit + 27), tA = RMinv(K, e.tp(1)), tB = RMinv(K, e.tp(3));
     HITS.push([O, 18, 7], [tA, 12, 8], [tB, 14, 8], [tH, 30, 6]);
     clipCues(c, x => RMinv(K, x), O, O + 2.04);
     cue(O, 'boom', .8); cue(O, 'thump', 1); cue(tA, 'slam', 1); cue(tA, 'thump', .9); cue(tB, 'slam', .9); cue(tB, 'thump', .8);
-    cue(tH, 'boom', 1); cue(tH + .3, 'mob_die', .9); cue(O + 1.07, 'whoosh', .3, 1.4);
+    cue(tH, 'boom', 1); cue(tD, 'mob_die', 1.1); cue(tD, 'thump', .6); cue(O + .8, 'whoosh', .3, 1.4);
     S(O, O + 2.04, (t) => {
       const cam = camMix(camK(1.04, .5, .44), camK(1.12, .5, .42), E.io2(seg(t, O, O + 1.5)) * .6 + .4 * E.out3(seg(t, tH, tH + .4)));
       look(c, f(t), cam);
       foeHit(t, tH, c, cam, e.dmg, { big: 1.2 });
-      flash(t, O, .3, '#fff', .9);
-      band(t, O, O + 1.96, 1300, BAND[1], .88);
-      sup('POKER HANDS', t, O, O + 1.96, 1402, { size: 92, from: 1.3, noblur: true });
-      sup('ARE YOUR ATTACKS', t, O + .1, O + 1.96, 1484, { size: 80, from: 1.3, glowCol: 'rgba(255,110,30,.7)' });
+      { const L = lay(c); if (L) { const [x, y] = scr(cam, ...mid(L.fart)); sparks(t, tD, x, y, { col: 'rgba(225,225,235,1)', n: 70, v: 900, seed: 44, grav: -200 }); } }
+      flash(t, O, .3, '#fff', .5);
+      band(t, 1.04, O + 1.96, 1300, BAND[1], .88);
+      sup('POKER HANDS', t, 1.04, O + 1.96, 1402, { size: 92, from: 1.3, noblur: true });
+      sup('ARE YOUR ATTACKS', t, 1.14, O + 1.96, 1484, { size: 80, from: 1.3, glowCol: 'rgba(255,110,30,.7)' });
       flash(t, tH, .25, '#fff2e0', .45);
       fill('#000', seg(t, O + 1.97, O + 2.04));
     });
@@ -483,14 +491,16 @@ function build() {
   {
     const c = 'tut', e = evs(c), tp = e.tp, tH = 9.54, M = META[c], L = M.lays['55'] || M.lays['45'];
     const b1 = banF(c, /Full House/), lit = evf(c, f => f.lit >= 1), lit5 = evf(c, f => f.lit === 5);
-    const K = [[6.04, 44], [6.29, tp(0)], [6.54, tp(0) + 6], [6.79, tp(1)], [7.29, tp(2) + 1], [7.79, tp(3) - 1], [8.04, tp(3)], [8.04 + (lit - tp(3)) / FPS, lit], [8.04 + (lit5 - tp(3)) / FPS, lit5], [8.87, lit5 + 2], [8.871, b1], [9.35, b1 + 22], [tH, e.hit], [10.79, e.hit + 37]];
+    const K = [[6.04, 44], [6.29, tp(0)], [6.54, tp(0) + 6], [6.79, tp(1)], [7.29, tp(2) + 1], [7.79, tp(3) - 1], [8.04, tp(3)], [8.04 + (lit - tp(3)) / FPS, lit], [8.04 + (lit5 - tp(3)) / FPS, lit5], [8.87, lit5 + 2], [8.871, b1], [9.35, b1 + 22], [9.534, e.hit - 2], [tH, e.hit], [10.54, e.hit + 30]];
     const f = RM(K);
     HITS.push([6.79, 10, 9], [8.04, 14, 8], [tH, 28, 6]);
-    clipCues(c, x => RMinv(K, x), 6.04, 10.79);
+    clipCues(c, x => RMinv(K, x), 6.04, 10.54);
+    for (let k = 1; k <= 5; k++) cue(RMinv(K, evf(c, f => f.lit >= k)), 'tick', .9, 1 + k * .12);
+    cue(8.3, 'riser', 1.0, 1.4); cue(8.87, 'swell', .9); cue(8.87, 'shimmer', .5);
     cue(6.04, 'whoosh', .45, 1.3); cue(6.54, 'whoosh', .4, 1.4); cue(7.29, 'whoosh', .6, 1.5); cue(8.04, 'slam', .7); cue(tH, 'boom', .9);
     const hand0 = fxy(L.hand[0]), c10 = fxy(L.cells[10]), c12 = fxy(L.cells[12]), c14 = fxy(L.cells[14]);
     const F1 = camK(2.0, hand0[0] + .06, hand0[1]), F2 = camK(1.85, (c10[0] + c12[0]) / 2, c10[1]), F3 = camK(1.85, (c12[0] + c14[0]) / 2, c14[1]), F4a = camK(1.3, .5, c12[1]), F4b = camK(1.42, .5, c12[1]);
-    S(6.04, 10.79, (t) => {
+    S(6.04, 10.54, (t) => {
       let cam;
       if (t < 6.54) cam = camMix(G0, F1, E.io3(seg(t, 6.04, 6.2)));
       else if (t < 7.29) cam = camMix(F1, F2, E.io3(seg(t, 6.54, 6.7)));
@@ -510,22 +520,22 @@ function build() {
       band(t, 7.29, 8.85);
       sup('ONE AT EACH END', t, 7.29, 7.98, SUPY, { size: 96 });
       sup('MAKE A LINE OF FIVE', t, 8.04, 8.85, SUPY, { size: 88 });
-      fill('#000', seg(t, 10.7, 10.79) * .6);
+      fill('#000', seg(t, 10.45, 10.54) * .6);
     });
   }
   // ======================= every hand is a weapon: the struck line, held =========================================
   {
     const c = 'tut', lit5 = evf(c, f => f.lit === 5), L = META[c].lays['55'] || META[c].lays['45'];
-    cue(10.79, 'whoosh', .4, .8); cue(11.29, 'boom', .9); cue(11.29, 'shimmer', .6); cue(11.54, 'thump', .7); cue(11.79, 'thump', .7);
+    cue(10.54, 'whoosh', .4, .8); cue(11.29, 'boom', .9); cue(11.29, 'shimmer', .6); cue(11.54, 'thump', .7); cue(11.79, 'thump', .7);
     HITS.push([11.29, 22, 6]);
-    S(10.79, 12.6, (t) => {
-      const cam = camK(lerp(1.4, 1.68, E.out2(seg(t, 10.79, 12.54))), .5, fxy(L.cells[12])[1]);
-      const br = t < 11.29 ? lerp(.3, .5, seg(t, 10.79, 11.29)) : .55 + .45 * Math.exp(-3 * (t - 11.29));
+    S(10.54, 12.6, (t) => {
+      const cam = camK(lerp(1.4, 1.68, E.out2(seg(t, 10.54, 12.54))), .5, fxy(L.cells[12])[1]);
+      const br = t < 11.29 ? lerp(.3, .5, seg(t, 10.54, 11.29)) : .55 + .45 * Math.exp(-3 * (t - 11.29));
       look(c, lit5 + 1, cam, { taps: false, filter: `contrast(1.1) saturate(1.15) brightness(${br.toFixed(3)})` });
       beam(t, 11.29, 11.5, cam, [10, 11, 12, 13, 14].map(i => L.cells[i]), '255,200,120');
       embers(t, { n: 60, seed: 21, speed: 1.2 });
       flash(t, 11.29, .3, '#fff0d0', .7);
-      const vg = g.createLinearGradient(0, 0, 0, H); vg.addColorStop(0, 'rgba(0,0,0,.75)'); vg.addColorStop(.3, 'rgba(0,0,0,0)'); vg.addColorStop(.7, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.85)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+      const vg = g.createLinearGradient(0, 0, 0, H); vg.addColorStop(0, 'rgba(0,0,0,.98)'); vg.addColorStop(.23, 'rgba(0,0,0,.96)'); vg.addColorStop(.31, 'rgba(0,0,0,0)'); vg.addColorStop(.7, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.85)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
       sup('EVERY HAND', t, 11.29, 12.45, 300, { size: 118, from: 1.5, noblur: true });
       sup('IS A WEAPON', t, 11.54, 12.45, 430, { size: 118, from: 1.5, glowCol: 'rgba(255,100,30,.9)' });
       fill('#000', seg(t, 12.44, 12.54));
@@ -537,6 +547,8 @@ function build() {
   S(12.54, 15.6, (t) => {
     const p = seg(t, 12.54, 15.3);
     clip('road4', 4 + (t - 12.54) * FPS * .6, { z: lerp(1.2, 1.5, E.io2(p)), cx: .5, cy: lerp(.55, .32, E.io2(p)), filter: 'saturate(.95) brightness(.98)', taps: false });
+    { const z = lerp(1.2, 1.5, E.io2(p)), py = scr({ z, cx: .5, cy: lerp(.55, .32, E.io2(p)) }, 0, 1770)[1];
+      if (py < H) { const mg = g.createLinearGradient(0, py - 60, 0, py); mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = mg; g.fillRect(0, py - 60, W, 60); g.fillStyle = '#000'; g.fillRect(0, py, W, H - py); } }
     fill('rgba(40,6,6,1)', .18);
     const lg = g.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, 'rgba(0,0,0,.8)'); lg.addColorStop(.35, 'rgba(0,0,0,.1)'); lg.addColorStop(.7, 'rgba(0,0,0,.1)'); lg.addColorStop(1, 'rgba(0,0,0,.8)'); g.fillStyle = lg; g.fillRect(0, 0, W, H);
     embers(t, { n: 50, a: .7, seed: 15 });
@@ -558,32 +570,35 @@ function build() {
 
   // ======================= II. THE DROP: a straight flush in Blades, slammed onto the ends of a column ===========
   {
-    const c = 'drop', e = evs(c), L = lay(c), tH = 18.04;
-    const K = [[16.0, e.tp(1) - 1], [16.04, e.tp(1)], [16.54, e.tp(3)], [17.04, e.lit], [17.04 + (e.lit5 - e.lit) / FPS, e.lit5], [17.53, e.lit5 + 2], [17.54, e.ban], [17.79, e.ban + 9], [tH, e.hit], [18.29, e.hit + 9]];
+    const c = 'drop', e = evs(c), L = lay(c), tH = 17.54, tD = 18.04;
+    const K = [[16.0, e.tp(1) - 1], [16.04, e.tp(1)], [16.54, e.tp(3)], [16.6, e.lit], [16.6 + (e.lit5 - e.lit) / FPS, e.lit5], [17.02, e.lit5 + 2], [17.03, e.ban], [17.45, e.ban + 13], [tH, e.hit], [tD, e.hit + 19], [18.29, Math.min(e.hit + 30, e.modal - 1)]];
     const f = RM(K), col = [2, 7, 12, 17, 22];
-    HITS.push([16.04, 30, 6], [16.54, 22, 7], [17.54, 14, 8], [tH, 34, 5]);
+    HITS.push([16.04, 30, 6], [16.54, 22, 7], [17.03, 14, 8], [tH, 34, 5], [tD, 20, 7]);
     cue(16.04, 'boom', 1.1); cue(16.04, 'slam', 1); cue(16.54, 'slam', .95); cue(16.29, 'whoosh', .4, 1.5);
-    cue(tH, 'boom', 1.3); cue(tH, 'hit_heavy', 1); cue(tH - .1, 'whoosh', .6, 1.6); cue(17.54, 'crit', .8); cue(17.49, 'swell', 1.2); cue(17.0, 'riser', .5, 1.6); cue(tH + .2, 'mob_die', 1);
+    cue(tH, 'boom', 1.3); cue(tH, 'hit_heavy', 1); cue(tH - .1, 'whoosh', .6, 1.6); cue(17.03, 'crit', .8); cue(16.98, 'swell', 1.4); cue(16.55, 'riser', 1.2, 1.5);
+    cue(tD, 'mob_die', 1.3); cue(tD, 'boom', .8); cue(tD, 'thump', .8);
     clipCues(c, x => RMinv(K, x), 16.6, 18.29, { taps: false, duck: false });
     const cc = fxy(L.cells[12]), Fa = camK(1.22, cc[0], cc[1]), Fb = camK(1.36, cc[0], cc[1]), Fw = camK(1.04, .5, .44), Ff = camK(1.22, .5, (L.fart[1] + L.fart[3] / 2) / FH);
     S(16.04, 18.29, (t) => {
       const bump = Math.exp(-9 * Math.max(0, t - 16.04)) * (t >= 16.04) + Math.exp(-9 * Math.max(0, t - 16.54)) * (t >= 16.54);
-      let cam = camMix(camMix(Fa, Fb, E.io2(seg(t, 16.04, 17.04))), Fw, E.out3(seg(t, 17.44, 17.6)));
+      let cam = camMix(camMix(Fa, Fb, E.io2(seg(t, 16.04, 16.9))), Fw, E.out3(seg(t, 16.95, 17.1)));
       cam = { ...cam, z: cam.z * (1 + .035 * bump) };
-      if (t >= 17.9) cam = camMix(Fw, Ff, E.io3(seg(t, 17.9, tH)));
-      const whip = seg(t, 17.9, 17.97) * (1 - seg(t, 17.97, tH)) * 2;
+      if (t >= 17.4) { cam = camMix(Fw, Ff, E.io3(seg(t, 17.4, tH))); cam = { ...cam, z: cam.z * (1 + .05 * E.io2(seg(t, tH, 18.29))) }; }
+      const whip = seg(t, 17.4, 17.47) * (1 - seg(t, 17.47, tH)) * 2;
       look(c, f(t), cam, { taps: false, filter: `contrast(1.08) saturate(1.12)${whip > .05 ? ` blur(${(whip * 10).toFixed(1)}px)` : ''}` });
-      if (t < 17.9) {
+      if (t < 17.4) {
         slamCard(t, 15.96, 16.06, I(CARD(5, 0)), cam, L.cells[2]);
         slamCard(t, 16.46, 16.56, I(CARD(9, 0)), cam, L.cells[22]);
         ring(t, 16.06, ...scr(cam, ...mid(L.cells[2])), { dur: .5, r1: 600 }); ring(t, 16.56, ...scr(cam, ...mid(L.cells[22])), { dur: .5, r1: 600 });
-        beam(t, 17.0, 17.34, cam, col.map(i => L.cells[i]), '170,200,240');
+        beam(t, 16.6, 16.9, cam, col.map(i => L.cells[i]), '170,200,240');
       }
       flash(t, 16.04, .3, '#fff', .8); flash(t, 16.54, .2, '#fff', .35); flash(t, tH, .25, '#eef4ff', .55);
       foeHit(t, tH, c, cam, e.dmg, { col: '170,200,255', big: 1.2 });
-      band(t, 16.1, 17.44, 236, 368);
-      sup('ACROSS THE SLAB', t, 16.29, 16.98, 338, { size: 100 });
-      sup('THROUGH THE MIDDLE', t, 17.04, 17.44, 338, { size: 90 });
+      // the foe dies on the accent: ash off the portrait, a cold ring
+      { const [x, y] = scr(cam, ...mid(L.fart)); sparks(t, tD, x, y, { col: 'rgba(220,228,255,1)', n: 90, v: 1000, seed: 47, grav: -250 }); ring(t, tD, x, y, { col: '200,215,255', r1: 700, dur: .4, w: 14 }); flash(t, tD, .2, '#eef4ff', .3); }
+      band(t, 16.1, 17.4, 236, 368);
+      sup('ACROSS THE BOARD', t, 16.29, 16.85, 338, { size: 100 });
+      sup('THROUGH THE MIDDLE', t, 16.88, 17.4, 338, { size: 90 });
     });
   }
   // ======================= bigger hand, bigger hit: the hands, in real cards ======================================
@@ -638,7 +653,7 @@ function build() {
           g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .85; g.drawImage(glow(`rgba(${su.rgb},1)`), x - sz, y - sz, sz * 2, sz * 2); g.restore();
           g.save(); g.translate(x, y); g.rotate(p * 2.4); g.drawImage(em, -sz / 2, -sz / 2, sz, sz); g.restore();
         }
-        foeHit(t, tH, c, cam, e.dmg, { col: su.rgb, life: .3 });
+        foeHit(t, tH, c, cam, e.dmg, { col: su.rgb, life: .22, dy: -70 });
         band(t, a - .02, a + 1.0);
         text(nm, SX, SUPY2[0], { size: 84, weight: 900, fill: s === 0 ? 'gold' : su.col, track: .05, alpha: clamp((t - a) / .06), scale: lerp(1.3, 1, E.out5(seg(t, a, a + .18))), glowCol: `rgba(${su.rgb},.9)`, glowR: 36, maxW: 860 });
         line2(ln, t, a + .08, a + 1.0);
@@ -687,7 +702,7 @@ function build() {
     const L2 = M.lays['75'] || L, sid = L.handIds[0], from = L.hand[0], to = L2.fhand[L2.fhandIds.indexOf(sid)] || L2.fhand[L2.fhand.length - 1];
     const cam0 = camK(1.0);
     S(28.04, 32.04, (t) => {
-      const hz = E.out3(seg(t, tH, tH + .4)), cam = { ...cam0, z: cam0.z * (1 + .05 * hz) };
+      const hz = E.out3(seg(t, tH - .04, tH + .3)), hb = L.hbar || L.hart, cam = camMix(cam0, camK(1.22, .5, (hb[1] + hb[3] / 2) / FH - .02), hz);
       look(c, f(t), cam, { taps: false, filter: 'contrast(1.08) saturate(1.1)' });
       // your nine, out of your hand and into the foe's
       // the nine in your hand, ringed while the FILCH banner says what is coming
@@ -697,7 +712,8 @@ function build() {
         flatCard(I(CARD(9, 3)), I('hd/back.webp'), lerp(A[0], B[0], p), lerp(A[1], B[1], p) - Math.sin(Math.PI * p) * 260, lerp(A[2], B[2], p), lerp(A[3], B[3], p),
           { rot: Math.sin(Math.PI * p) * -.5, lift: .5 * Math.sin(Math.PI * p), alpha: 1 - seg(t, tA, tA + .1), glowCol: 'rgba(255,50,30,1)' });
       }
-      fill('rgba(170,0,0,1)', .5 * Math.exp(-5 * Math.max(0, t - tH)) * (t > tH), 'lighter');
+      if (t > tH - .04) { const [x, y] = scr(cam, ...mid(L.hart)), dk = g.createRadialGradient(x + 150, y - 40, 0, x + 150, y - 40, 420); dk.addColorStop(0, `rgba(0,0,0,${(.5 * hz).toFixed(3)})`); dk.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = dk; g.fillRect(0, 0, W, H); }
+      fill('rgba(170,0,0,1)', .26 * Math.exp(-5 * Math.max(0, t - tH)) * (t > tH), 'lighter');
       // the game's own red number by your bar is the only number: one blow, one number
       flash(t, 28.04, .2, '#fff', .5);
       band(t, tF, 30.9); sup('IT STEALS YOUR NINE', t, tF, 30.9, SUPY, { size: 84, glowCol: 'rgba(255,60,40,.85)' });
@@ -728,7 +744,7 @@ function build() {
         g.restore();
         text(nm, cx, cy + 158 + 50 * (1 - p), { size: 42, weight: 900, fill: 'gold', track: .06, alpha: p, maxW: 360 });
       });
-      sup('SIX CALLINGS', t, 32.04, 32.98, 300, { size: 112, from: 1.3 });
+      sup('SIX HEROES', t, 32.04, 32.98, 300, { size: 112, from: 1.3 });
       fill('#000', seg(t, 32.98, 33.04));
     });
   }
@@ -763,10 +779,10 @@ function build() {
   // ======================= five lands: one climb up the road, green to red =======================================
   {
     const LANDS = [['I', 'THE HERRINGTON ROAD'], ['II', 'GALLOWMERE BARROW'], ['III', 'THORNWALL KEEP'], ['IV', "THE DEPTHS' EDGE"], ['V', 'CASTLE VELSCOUR']];
-    const at = i => 36.04 + i * .3, cropY = 140, cropH = 1850, mh = W * cropH / FW;
+    const at = i => 36.04 + i * .375, cropY = 140, cropH = 1600, mh = W * cropH / FW;
     LANDS.forEach((l, i) => { cue(at(i), 'whoosh', .55, 1.0 + i * .08); cue(at(i) + .02, 'thump', .55); });
     cue(at(4), 'boom', .6); HITS.push([at(4), 18, 7]);
-    const pos = t => { let P = 0; for (let i = 0; i < 4; i++) P += E.io3(clamp((t - at(i) - .14) / .16)); return P; };
+    const pos = t => { let P = 0; for (let i = 0; i < 4; i++) P += E.io3(clamp((t - at(i) - .26) / .115)); return P; };
     S(36.04, 38.04, (t) => {
       fill('#000');
       const P = pos(t), vel = Math.abs(pos(t + .02) - pos(t - .02)) / .04;
@@ -809,7 +825,7 @@ function build() {
       // the game strikes the row first, then the diagonal: the light runs each as the game lights it
       beam(t, tL1, tL1 + d1, cam, [0, 1, 2, 3, 4].map(i => L.cells[i]));
       beam(t, tL2, tL2 + d2, cam, [0, 6, 12, 18, 24].map(i => L.cells[i]));
-      hits.forEach(([h, d]) => foeHit(t, RMinv(K, h), c, cam, d));
+      hits.forEach(([h, d], j) => foeHit(t, RMinv(K, h), c, cam, d, { life: j === 0 ? .62 : 1.3 }));
       flash(t, 38.04, .22, '#fff', .55);
       band(t, 38.04, 39.98);
       sup('ONE CARD', t, 38.04, 38.98, SUPY, { size: 104 });
@@ -834,15 +850,13 @@ function build() {
         embers(t, { n: 40, seed: 60 + i, col: `rgba(${LIT[i]},1)`, speed: .7 });
         const im = I('assets/' + Lr.art.file), A = Lr.art;
         if (ok(im)) {
-          const k = Math.min(900 / A.w, 900 / A.h) * (last ? 1.05 : 1), sc = k * lerp(1.22, 1, E.out5(seg(t, a, a + .25))) * (1 + .05 * lt);
-          const w = A.w * sc, h = A.h * sc, x = W / 2 - w / 2, y = 1200 - h;
+          const k = Math.min(1000 / A.w, 1000 / A.h) * (last ? 1.05 : 1), sc = k * lerp(1.22, 1, E.out5(seg(t, a, a + .25))) * (1 + .05 * lt);
+          const w = A.w * sc, h = A.h * sc, x = W / 2 - w / 2, y = 1330 - h;
           g.save(); g.imageSmoothingEnabled = false; g.globalAlpha = clamp(lt / .06);
           g.filter = `drop-shadow(0 0 40px rgba(${LIT[i]},.9)) brightness(${1 + 1.2 * Math.exp(-14 * lt)})`;
           g.drawImage(im, A.x, A.y, A.w, A.h, x, y, w, h); g.restore();
         }
-        const fg = g.createLinearGradient(0, 1100, 0, H); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(.3, 'rgba(0,0,0,.85)'); fg.addColorStop(1, 'rgba(0,0,0,.95)'); g.fillStyle = fg; g.fillRect(0, 1100, W, H - 1100);
-        text(`LORD OF ${LAND[i]}`, SX, 1300, { size: 44, weight: 700, fill: '#ffffff', track: .12, alpha: clamp((lt - .05) / .1), glowCol: null, maxW: 860 });
-        text(Lr.name.toUpperCase(), SX, 1410, { size: last ? 92 : 84, weight: 900, fill: 'gold', track: .04, alpha: clamp(lt / .08), scale: lerp(1.3, 1, E.out5(seg(t, a, a + .2))), glowCol: `rgba(${LIT[i]},.8)`, glowR: 40, maxW: 860 });
+        const fg = g.createLinearGradient(0, 1250, 0, H); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(.3, 'rgba(0,0,0,.85)'); fg.addColorStop(1, 'rgba(0,0,0,.95)'); g.fillStyle = fg; g.fillRect(0, 1250, W, H - 1250);
         flash(t, a, last ? .5 : .2, last ? '#fff' : '#ffe0d0', last ? 1 : .55);
         if (last) { ring(t, a, W / 2, 760, { col: '255,120,90', r1: 1300, w: 30, dur: .8 }); sparks(t, a, W / 2, 760, { col: 'rgba(255,110,70,1)', n: 120, seed: 31, v: 1800 }); }
       });
@@ -920,8 +934,8 @@ function build() {
       if (t < tV) {
         let cam = camK(1.02, .5, .45);
         if (t >= tH - .06) cam = camMix(cam, Fl, E.out3(seg(t, tH - .06, tH + .08)));
-        look(c, f(t), cam, { taps: false, filter: `contrast(1.12) saturate(1.2) brightness(${1 + 1.4 * seg(t, tH, tV)})` });
-        foeHit(t, tH, c, cam, e.dmg, { big: 1.4 });
+        look(c, f(t), cam, { taps: false, filter: `contrast(1.12) saturate(1.2) brightness(${1 + 1.4 * seg(t, tH + .2, tV)})` });
+        foeHit(t, tH, c, cam, e.dmg, { big: 1.4, dx: -95, dy: -40 });
         // the stakes: your 11 of 138 pulsing red on the heartbeat, the Dealer's Onslaught chip ringed
         if (t < tH - .06) {
           for (const [rect, rgb, k] of [[L.hbar, '255,30,20', 1.1], [L.fsk, '255,120,40', 1.06]]) {
@@ -932,13 +946,13 @@ function build() {
           }
           band(t, 50.04, tH - .1); sup('ONE LAST HAND', t, 50.04, tH - .1, SUPY, { size: 96, glowCol: 'rgba(255,50,30,.9)' });
         }
-        flash(t, 50.04, .2, '#fff', .6); flash(t, tH, .35, '#ffe8c0', .8);
-        fill('#fff', .85 * E.in2(seg(t, tH + .1, tV)), 'source-over');
+        flash(t, 50.04, .2, '#fff', .6); flash(t, tH, .3, '#ffe8c0', .45);
+        fill('#fff', .85 * E.in2(seg(t, tH + .3, tV)), 'source-over');
       } else {
-        // the spoils: VICTORY and its three stars, close
+        // VICTORY and the chest, close (the stars and the spoils masked)
         const k = e.modal + 14 + (t - tV) * FPS, Vc = camK(2.2, .5, .3);
         look(c, k, Vc, { taps: false, filter: 'contrast(1.1) saturate(1.15)' });
-        const mk = g.createLinearGradient(0, 0, 0, H); mk.addColorStop(0, 'rgba(0,0,0,1)'); mk.addColorStop(.14, 'rgba(0,0,0,1)'); mk.addColorStop(.24, 'rgba(0,0,0,0)'); mk.addColorStop(.7, 'rgba(0,0,0,0)'); mk.addColorStop(.8, 'rgba(0,0,0,1)'); mk.addColorStop(1, 'rgba(0,0,0,1)');
+        const mk = g.createLinearGradient(0, 0, 0, H); mk.addColorStop(0, 'rgba(0,0,0,1)'); mk.addColorStop(.14, 'rgba(0,0,0,1)'); mk.addColorStop(.24, 'rgba(0,0,0,0)'); mk.addColorStop(.585, 'rgba(0,0,0,0)'); mk.addColorStop(.635, 'rgba(0,0,0,1)'); mk.addColorStop(1, 'rgba(0,0,0,1)');
         g.fillStyle = mk; g.fillRect(0, 0, W, H);
         flash(t, tV, .2, '#fff', .9);
       }

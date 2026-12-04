@@ -119,7 +119,7 @@ def main(cues_path, out):
     mix = mus * 0.9 * dk[:, None] + fx * 0.62
     pk = np.abs(mix).max(); print('peak before', round(float(pk), 3))
     # look-ahead limiter on 5 ms blocks: gain = ceiling / peak, attack within the look-ahead, release ~120 ms
-    blk = 240; nb = N // blk; ceil = .62
+    blk = 240; nb = N // blk; ceil = .54
     bp = np.abs(mix[:nb * blk]).max(1).reshape(nb, blk).max(1)
     need = np.minimum(1, ceil / np.maximum(bp, 1e-6))
     la = 2; need = np.min(np.stack([np.roll(need, -k) for k in range(la + 1)]), 0)
