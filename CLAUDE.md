@@ -46,7 +46,7 @@ three charms.
   twelve double-ended court figures, the blank face, two jokers, the back) out as a standard deck, corner indices and pip
   patterns by script, geometry in `layout.json`. Suits map Blades ♠, Embers ♥, Tides ♦, Graves ♣. The painted parts are kept
   in `tools/cardkit/painted/parts`; a painted court is faded into the card's stock with no frame, and on the Slab's
-  thumbnail its head sits in a frame of the suit's shape (`MEDAL` in cardkit.py places the face). A new return
+  thumbnail its head sits in a frame of the suit's shape (in cardkit.py, `HEAD` is each painting's measured head and `MEDAL` where and how big it goes in each shape). A new return
   (`aces-card-art-return.zip` or its folder) goes through `to_game.py <zip>`, which empties assets/cards first: never
   leave a return inside it, and copy its parts into `painted/`.
 - After changing numbers: `node tools/check.mjs -v` (the auto-player reads the Slab and the foe's open hand perfectly, so it

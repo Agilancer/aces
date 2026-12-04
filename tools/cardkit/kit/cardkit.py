@@ -616,7 +616,7 @@ class Deck:
         bw = round(W * B['pip'])
         court = load_part(f'court_{suit}_{rk}') if rk in 'jqk' else None
         if court is not None:
-            big = self.medallion(court, suit, round(W * B['medal']))
+            big = self.medallion(court, suit, rk, round(W * B['medal']))
         elif rk in 'jqk':
             big = solid(crown(rk, round(W * B['crown'])), col)
         else:
@@ -626,20 +626,24 @@ class Deck:
         return self.finish(card)
 
 
-MEDAL = {'blades': (.5, .6, 1.5), 'embers': (.5, .42, 1.45), 'tides': (.5, .47, 1.75), 'graves': (.5, .43, 1.3)}
+# where a court's head goes in its suit's shape on the Slab's card: its middle (x, y as fractions of the shape) and how
+# tall it stands against the shape, crown to chin
+MEDAL = {'blades': (.5, .45, .4), 'embers': (.5, .43, .56), 'tides': (.5, .5, .5), 'graves': (.5, .31, .5)}
 
 
-def _medallion(self, court, suit, w):
+def _medallion(self, court, suit, rk, w):
     """A court figure for the Slab's small card, set in a frame of its suit's shape as an ace's emblem is: a dark metal
     rim, a thin gold line inside it, and the portrait's head and shoulders within. MEDAL says where the face sits in the
     shape (x, y as fractions of it) and how wide the whole portrait is against it."""
     S = SUIT[suit]
     m = glyph(S['symbol'], round(w * 1.2), round(w * 1.12))             # as tall as the others, however narrow (a diamond)
-    fx, fy, z = MEDAL[suit]
-    k = m.width * z / court.width
+    fx, fy, hh = MEDAL[suit]
+    cx, y0, y1 = HEAD.get(f'{suit}_{rk}', HEAD['*'])
+    face = (cx, (y0 + y1) / 2)
+    k = m.height * hh / ((y1 - y0) * court.height)
     art = court.convert('RGB').resize((round(court.width * k), round(court.height * k)), LANCZOS)
     pic = Image.new('RGB', m.size, art.getpixel((2, 2)))
-    pic.paste(art, (round(m.width * fx - art.width * B_FACE[0]), round(m.height * fy - art.height * B_FACE[1])))
+    pic.paste(art, (round(m.width * fx - art.width * face[0]), round(m.height * fy - art.height * face[1])))
     shrink = lambda f: m.filter(ImageFilter.MinFilter(2 * max(1, round(w * f)) + 1)).filter(ImageFilter.GaussianBlur(w * .004))
     rim = mix(rgb(S['color']), (20, 18, 22), .55)
     out = solid(m, rim)
@@ -653,7 +657,13 @@ def _medallion(self, court, suit, w):
     return out
 
 
-B_FACE = (.5, .2)                                           # where a court portrait's face is, as fractions of the part
+# each painted court's head, measured off the painting as fractions of its part: its middle across, the top of its crown
+# or hair, and its chin (a long beard is cut short); '*' for one not listed
+HEAD = {'*': (.5, .03, .33),
+        'blades_j': (.45, .0, .28), 'blades_q': (.53, .01, .30), 'blades_k': (.5, .03, .36),
+        'embers_j': (.53, .03, .30), 'embers_q': (.47, .02, .33), 'embers_k': (.53, .03, .36),
+        'tides_j': (.47, .02, .33), 'tides_q': (.55, .04, .33), 'tides_k': (.47, .02, .42),
+        'graves_j': (.53, .03, .36), 'graves_q': (.5, .02, .35), 'graves_k': (.53, .03, .38)}
 Deck.medallion = _medallion
 
 
