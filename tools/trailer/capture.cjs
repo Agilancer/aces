@@ -131,6 +131,8 @@ const go = (b, name, { tail = 3600, wait = 4200, t0 = 250, gap = 400, strikeGap 
 
 (async () => {
   const b = await L.launch();
+  // the title screen, as the game opens: the logo, then the aces and the Joker fanning in
+  await clip(b, 'title', '', async (S) => { S.name = 'title'; await rec(S, 'title', 1600); }, { dsf: 3, pre: 0 });
   // the deal and the first strike of one ordinary fight (Land I): the nine, both open hands, then K K K 7 7 across row two
   await clip(b, 'tut', SPECS.tut.url, async (S, taps) => {
     S.name = 'tut'; const sp = SPECS.tut;

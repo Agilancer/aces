@@ -30,7 +30,7 @@ trap '[ ${#PIDS[@]} -gt 0 ] && kill ${PIDS[@]} 2>/dev/null' EXIT
 sleep 1
 
 # 4. the gameplay: every clip the edit names, captured frame-exact; the five lords' names and sprites
-MISSING=(); for c in tut hook drop five leech freeze burn rend foeturn spoil markprey bloodlust double m1 m2 m3 m4 royal road0 road1 road2 road3 road4; do
+MISSING=(); for c in title tut hook drop five leech freeze burn rend foeturn spoil markprey bloodlust double m1 m2 m3 m4 royal road0 road1 road2 road3 road4; do
   [ -f "cap/$c/meta.json" ] || MISSING+=("$c"); done
 [ ${#MISSING[@]} -eq 0 ] || node "$T/capture.cjs" "${MISSING[@]}"
 [ -f site/lords.json ] || node "$T/lords.cjs"
