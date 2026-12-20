@@ -4,11 +4,13 @@
 //  - moves() lists exactly the legal pairs (laying the cards one by one, by canPlace), and what it foretells for each is
 //    what laying it strikes, line by line;
 //  - think() picks a legal pair, laid whole, or passes; with the first card down it finishes across;
-//  - a side with its wits about it (`cunning` 1) never lets a winning move go by;
+//  - a side with its wits about it (`cunning` 1) never lets a winning move go by, and never spends a joker where a plain card
+//    of its hand, on the same stones, strikes as hard;
 //  - neither side's choice (nor where a foe's Seal falls) moves when the other's hand is swapped for other cards it has not
 //    seen: hands are hidden both ways;
 //  - every fight ends;
-//  - and the wits beat a side that lays any legal pair at random, and hold their own against plain greed.
+//  - and the wits beat a side that lays any legal pair at random, hold their own against plain greed, and play their jokers
+//    better than a side that spends them as soon as they make anything.
 import fs from 'node:fs';
 import { rng } from '../src/cards.js';
 import * as BT from '../src/battle.js';
@@ -49,7 +51,7 @@ function swapHidden(B, w, R) {
   const pool = C.deck.map((c, i) => i); R.shuffle(pool);
   let n = 0;
   D.hand = D.hand.map(c => {
-    if (c.w || seen.has(c.id) || n >= pool.length) return c;
+    if (seen.has(c.id) || n >= pool.length) return c;
     const di = pool[n++], d = C.deck[di]; C.deck[di] = c; return d;
   });
   return n ? C : null;
@@ -87,6 +89,16 @@ function look(B, R) {
     if (!ev) fail('think() picked a move the rules refuse', mv);
     else if (C.pend != null) fail('think() left a card waiting', mv);
     if (wins && C.over !== w) { tally('winning move let go'); if (S.cunning >= 1) fail('a winning move let go', { side: w, style: S.isHero ? 'hero' : S.style }); }
+    // a joker laid from the hand: never where a plain card of the hand, on the same stone, strikes as hard
+    const jk = mv.find(p => S.hand.find(c => c.id === p.cardId && c.w));
+    if (jk) {
+      tally('jokers laid');
+      const got = ms.find(m => same(m.put.filter(p => p.cell !== B.pend).map(p => [p.card.id, p.cell]).sort(), mv.map(p => [p.cardId, p.cell]).sort()));
+      if (got) { tally('joker lines', got.reads.length); for (const x of got.reads) tally('joker line: ' + x.e.id); }
+      const other = got && mv.find(p => p !== jk);
+      const plain = got && ms.some(m => !m.put.some(p => p.card.w && p.cell !== B.pend) && m.put.some(p => p.cell === jk.cell) && (!other || m.put.some(p => p.cell === other.cell && p.card.id === other.cardId)) && m.v >= got.v && m.dmg >= got.dmg);
+      if (plain && S.cunning >= 1 && !(got.dmg >= D.hp)) fail('a joker spent where a plain card struck as hard', { side: w, v: got.v });
+    }
     // with the first card down, it finishes across
     const F = clone(B); BT.place(F, mv[0].cardId, mv[0].cell);
     const two = BT.think(F);
@@ -146,10 +158,10 @@ if (hung) fail('fights that never ended', hung);
 // Two equal sides, no skills, seats swapped every other fight. `pick` chooses a move for the side to move.
 const wits = B => BT.think(B);
 const random = B => { const ms = BT.moves(B, B.turn); if (!ms.length) return []; const m = B.R.pick(ms); return m.put.map(p => ({ cardId: p.card.id, cell: p.cell })); };
-function duel(pickA, aiA, pickB, aiB, n) {
+function duel(pickA, aiA, pickB, aiB, n, perks = {}) {
   let won = 0;
   for (let i = 0; i < n; i++) {
-    const side = ai => ({ name: '', hp: 80, max: 80, atk: 5, handSize: 4, cunning: 1, ai });
+    const side = ai => ({ name: '', hp: 80, max: 80, atk: 5, handSize: 4, cunning: 1, ai, perks });
     const flip = i % 2, picks = flip ? [pickB, pickA] : [pickA, pickB];
     const { B } = BT.newBattle(side(flip ? aiB : aiA), side(flip ? aiA : aiB), rng(77 + i * 131));
     let t = 0;
@@ -166,12 +178,17 @@ const M = Math.max(100, N);
 const vsRandom = duel(wits, { deny: 0.5 }, random, {}, M), vsGreedy = duel(wits, { deny: 0.5 }, wits, { deny: 0 }, M);
 if (vsRandom < 0.8) fail('the wits do not beat a random player', vsRandom);
 if (vsGreedy < 0.45) fail('the wits lose to plain greed', vsGreedy);
+// jokers: both sides begin with a Hollow card besides the deck's two; one keeps them for a line worth it, one spends them freely
+const vsSpend = duel(wits, { deny: 0.5 }, wits, { deny: 0.5, wild: 0 }, M * 3, { startWild: 1 });
+if (vsSpend < 0.5) fail('the wits play their jokers no better than spending them at once', vsSpend);
 
 // ------------------------------------------------------------------------------------------------ report
 const pc = (a, b) => (b ? (a / b * 100).toFixed(1) : '0') + '%';
 console.log(`wits: ${fights} fights, ${count.choices} choices, ${count['pairs foretold']} pairs foretold and laid on a copy, ${count['hidden-hand trials'] || 0} hidden-hand trials, ${count['seal trials'] || 0} seal trials`);
 console.log(`  passed with a pair to lay: ${pc(count['passed with a pair to lay'] || 0, count.choices)} of choices; winning moves let go (dulled wits only): ${count['winning move let go'] || 0}`);
-console.log(`  against a random player: won ${pc(vsRandom, 1)}; against plain greed: won ${pc(vsGreedy, 1)} (${M} fights each)`);
+console.log(`  against a random player: won ${pc(vsRandom, 1)}; against plain greed: won ${pc(vsGreedy, 1)} (${M} fights each); against a free spender of jokers: won ${pc(vsSpend, 1)} (${M * 3})`);
+const jl = count['joker lines'] || 0;
+console.log(`  jokers laid: ${count['jokers laid'] || 0}; the lines they struck: ${['pair', 'twopair', 'three', 'straight', 'flush', 'full', 'four', 'sflush', 'five', 'royal'].map(h => count['joker line: ' + h] ? `${h} ${pc(count['joker line: ' + h], jl)}` : '').filter(Boolean).join(', ')}`);
 if (V) {
   console.log('  passes by style, of choices with a pair to lay:');
   for (const k of Object.keys(count).filter(k => k.startsWith('choices with a pair: ')).sort()) { const s = k.slice(21); console.log(`     ${s.padEnd(12)} ${pc(count['passed: ' + s] || 0, count[k])}  (${count[k]})`); }
