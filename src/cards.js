@@ -39,10 +39,15 @@ let uid = 1;
 /** A fight read back from a save holds cards numbered up to `n`: new ones must not reuse those numbers. */
 export const reserveIds = n => { if (uid <= n) uid = n + 1; };
 export const card = (r, s) => ({ id: uid++, r, s });
-export const hollow = () => ({ id: uid++, r: 0, s: -1, w: true });
+/** A Hollow card: wild. The deck holds two, the big joker and the little (`j`, its picture); a skill or a charm can conjure
+ *  more, `fleeting` ones, which are gone once laid and swept (they never go back into the deck). */
+export const hollow = (j = 'big', fleeting = false) => fleeting ? { id: uid++, r: 0, s: -1, w: true, j, fleeting: 1 } : { id: uid++, r: 0, s: -1, w: true, j };
+export const conjure = () => hollow(uid % 2 ? 'big' : 'little', true);
+/** The deck: fifty-two cards of four suits and the two jokers. */
 export function freshDeck(R) {
   const d = [];
   for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) d.push(card(r, s));
+  d.push(hollow('big'), hollow('little'));
   return R.shuffle(d);
 }
 
@@ -67,6 +72,23 @@ function plain(rs, flush) {
   return HAND.none;
 }
 
+/** The best a line can read with `nw` Hollow cards among the ranks `rs` (remembered: the wits read thousands of lines a turn). */
+const WILD = new Map();
+function wildBest(rs, nw, flush) {
+  const key = rs.slice().sort((a, b) => a - b).join(',') + '|' + nw + (flush ? 'f' : '');
+  let best = WILD.get(key);
+  if (best != null) return best;
+  best = 0;
+  const go = (k, acc, lo) => {                                         // ranks for the wild cards, in order (any order reads alike)
+    if (k === nw) { const v = plain(acc, flush); if (v > best) best = v; return; }
+    for (let r = lo; r <= 14; r++) { acc.push(r); go(k + 1, acc, r); acc.pop(); }
+  };
+  go(0, rs.slice(), 2);
+  if (WILD.size > 20000) WILD.clear();
+  WILD.set(key, best);
+  return best;
+}
+
 /** Read five cards: { rank (index into HANDS), id, name, mult, suits: [n of each suit] }. Hollow cards take the best rank and the line's commonest suit. */
 export function evalLine(cards) {
   const real = cards.filter(c => !c.w), nw = cards.length - real.length;
@@ -74,16 +96,7 @@ export function evalLine(cards) {
   let top = 0; for (let s = 1; s < 4; s++) if (suits[s] > suits[top]) top = s;
   suits[top] += nw;
   const flush = suits[top] === 5, rs = real.map(c => c.r);
-  let best = 0;
-  if (!nw) best = plain(rs, flush);
-  else {
-    const opts = []; for (let r = 2; r <= 14; r++) opts.push(r);
-    const go = (k, acc) => {
-      if (k === nw) { const v = plain(acc, flush); if (v > best) best = v; return; }
-      for (const r of opts) { acc.push(r); go(k + 1, acc); acc.pop(); }
-    };
-    go(0, rs.slice());
-  }
+  const best = nw ? wildBest(rs, nw, flush) : plain(rs, flush);
   const h = HANDS[best];
   return { rank: best, id: h.id, name: h.name, mult: h.mult, suits };
 }

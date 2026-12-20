@@ -9,7 +9,7 @@
 // Hands are hidden both ways: the screen shows the foe's face down, and each side's wits guess the other's from the cards
 // they have not seen (`known`). Suits carry runes when three or more share a struck line: Blades rend, Embers burn, Tides
 // chill, Graves leech. Foes have a plan (how they weigh their moves) and skills that come round every few turns.
-import { evalLine, freshDeck, hollow, HANDS } from './cards.js';
+import { evalLine, freshDeck, conjure, HANDS } from './cards.js';
 
 export const LINES = (() => {
   const L = [];
@@ -64,7 +64,7 @@ export function newBattle(hero, foe, R) {
   const B = { R, board: Array(25).fill(null), deck: freshDeck(R), burned: [], sides: [mkSide(hero, true), mkSide(foe, false)], turn: 0, left: 0, strikes: 0, laid: 0, pend: null, struck: false, passes: 0, over: -1, round: 0, deal: 0 };
   const ev = [];
   deal(B, ev);
-  for (const S of B.sides) { for (let i = 0; i < (S.perks.startWild || 0); i++) S.hand.push(hollow()); fill(B, S); if (S.perks.firstBlood) S.st.mark = 1; }
+  for (const S of B.sides) { for (let i = 0; i < (S.perks.startWild || 0); i++) S.hand.push(conjure()); fill(B, S); if (S.perks.firstBlood) S.st.mark = 1; }
   if (B.sides[1].perks.quick) B.turn = 1;
   begin(B, ev);
   return { B, ev };
@@ -75,7 +75,7 @@ function show(S, c) { S.hand.push(c); (S.shown ||= []).push(c.id); }
 /** A card leaves a hand: what was known of it goes too (it may come back from the deck, unseen). */
 function unshow(S, c) { if (S.shown) S.shown = S.shown.filter(id => id !== c.id); }
 function draw(B) {
-  if (!B.deck.length) { B.deck = B.R.shuffle(B.burned.filter(c => !c.w)); B.burned = []; }
+  if (!B.deck.length) { B.deck = B.R.shuffle(B.burned.filter(c => !c.fleeting)); B.burned = []; }   // the two jokers go round again; a conjured Hollow card is gone
   return B.deck.pop() || null;
 }
 function fill(B, S) { while (S.hand.length < S.handSize) { const c = draw(B); if (!c) break; S.hand.push(c); } }
@@ -155,7 +155,7 @@ function foeSkill(B, w, id, ev) {
   else if (id === 'bulwark') { S.st.guard = Math.max(S.st.guard, Math.round(S.atk * 2.5)); e.n = S.st.guard; }
   else if (id === 'venom') { const d = Math.max(1, Math.ceil(S.atk * 0.4)); D.st.burn = { d: Math.max(d, D.st.burn ? D.st.burn.d : 0), t: 3 }; ev.push({ t: 'status', w: 1 - w, s: 'burn' }); }
   else if (id === 'frost') { D.st.chill = Math.max(D.st.chill, S.perks.deepFrost ? 2 : 1); ev.push({ t: 'status', w: 1 - w, s: 'chill' }); }
-  else if (id === 'stack') show(S, hollow());
+  else if (id === 'stack') show(S, conjure());
   else if (id === 'filch') {
     if (D.hand.length) {
       const c = D.hand.reduce((a, x) => (x.w ? 99 : x.r) > (a.w ? 99 : a.r) ? x : a);
@@ -268,7 +268,8 @@ export const canRedraw = B => B.over < 0 && B.laid === 0 && !B.redrawn;
 export function redraw(B) {
   const ev = []; if (!canRedraw(B)) return ev;
   const S = B.sides[B.turn];
-  B.burned.push(...S.hand.filter(c => !c.w)); const keep = S.hand.filter(c => c.w); S.hand = keep; if (S.shown) S.shown = S.shown.filter(id => keep.some(c => c.id === id));
+  B.burned.push(...S.hand.filter(c => !c.w)); const keep = S.hand.filter(c => c.w); S.hand = keep;   // a Hollow card is never thrown away
+  if (S.shown) S.shown = S.shown.filter(id => keep.some(c => c.id === id));
   ev.push({ t: 'redraw', w: B.turn });
   if (S.perks.sleight) { fill(B, S); B.redrawn = true; return ev; }
   return endTurn(B, ev);
@@ -288,11 +289,11 @@ export function useSkill(B, cell) {
   if (S.skill === 'heal') mend(B, 0, S.max * 0.25, ev);
   else if (S.skill === 'palm') show(S, lift());
   else if (S.skill === 'immolate') {
-    const c = lift(); if (!c.w) B.burned.push(c);
+    const c = lift(); if (!c.fleeting) B.burned.push(c);
     hurt(B, 1, S.atk, ev, 'skill');
     const D = B.sides[1], d = Math.max(1, Math.ceil(S.atk * 0.4)); D.st.burn = { d: Math.max(d, D.st.burn ? D.st.burn.d : 0), t: 3 }; ev.push({ t: 'status', w: 1, s: 'burn' });
   } else if (S.skill === 'bloodlust') { B.strikes++; B.left = 2; }
-  else if (S.skill === 'exhume') show(S, hollow());
+  else if (S.skill === 'exhume') show(S, conjure());
   else if (S.skill === 'mark') S.st.mark = 1;
   return ev;
 }
@@ -346,8 +347,17 @@ const reply = (B, w, hand) => holding(B, 1 - w, hand, () => moves(B, 1 - w).redu
  *  are unseen, never on which of them the other holds. */
 function known(B, w) {
   const D = B.sides[1 - w], seen = new Set(D.shown || []);
-  const open = D.hand.filter(c => seen.has(c.id)), pool = [...B.deck, ...D.hand.filter(c => !c.w && !seen.has(c.id))].sort((a, b) => a.id - b.id);
+  const open = D.hand.filter(c => seen.has(c.id)), pool = [...B.deck, ...D.hand.filter(c => !seen.has(c.id))].sort((a, b) => a.id - b.id);
   return [...open, ...B.R.shuffle(pool)].slice(0, D.hand.length);
+}
+
+/** What it costs side `w` to lay `n` of the `held` Hollow cards in its hand: what they would be worth kept for a better line.
+ *  A joker held turns some later line up a hand or two (about `ai.wild` x Attack: 4 unless the plan says otherwise); a second
+ *  one held is worth less than the first; and the nearer the fight is to its end, the less there is to keep them for. */
+export function spendWild(B, w, held, n) {
+  const S = B.sides[w], D = B.sides[1 - w], J = S.atk * (S.ai.wild == null ? 4 : S.ai.wild) * Math.min(1, D.hp / (S.atk * 14));
+  let c = 0; for (let k = held; k > held - n && k > 0; k--) c += J * [0, 1, 0.6, 0.35, 0.2][Math.min(4, k)];
+  return c;
 }
 
 /** The strike to make now for the side to move: [{ cardId, cell }] (empty: pass). `cunning` 0..1; the side's `ai` is its plan:
@@ -359,10 +369,12 @@ export function think(B, cunning = B.sides[B.turn].cunning) {
   if (!all.length) return [];
   const out = m => m.put.filter(p => p.cell !== B.pend).map(p => ({ cardId: p.card.id, cell: p.cell }));
   if (R() > 0.35 + cunning * 0.65) return out(R.pick(all));
+  const held = S.hand.filter(c => c.w).length;
   for (const m of all) {
     m.s = m.v;
     if (ai.hold && m.top < 3) m.s *= 1 - 0.5 * ai.hold;                // a gambler scorns a pair
-    if (m.wild && m.top < 3) m.s *= 0.5;                               // a Hollow card is not for a pair
+    const nw = m.put.filter(p => p.card.w && p.cell !== B.pend).length;
+    if (nw) m.s -= spendWild(B, w, held, nw);                          // a joker spent must buy more than it is worth held
     if (m.dmg >= D.hp) m.s += 1e4;
     m.s += R() * 0.2;
   }

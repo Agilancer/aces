@@ -4,16 +4,20 @@ import * as BT from './battle.js';
 import { setBestiary, ITEM as ITEMS_BY, TRAITS, STYLES, CLASSES, CHAPTERS, ROAD } from './data.js';
 import * as RUN from './run.js';
 import { sfx, music, setMute, unlock } from './audio.js';
+import * as FX from './fx.js';
+import { heroStrike, foeStrike } from './strikes.js';
 
 const A = 'assets/', KEY = 'aces_of_the_hollow_v1';
 const app = document.getElementById('app');
 const $ = (s, e = app) => e.querySelector(s), $$ = (s, e = app) => [...e.querySelectorAll(s)];
-const wait = ms => new Promise(r => setTimeout(r, ms * (G.turbo ? 0.02 : G.fast ? 0.35 : G.meta.brisk ? 0.55 : 1)));   // ?turbo: a play-test's pace
+const pace = () => G.turbo ? 0.02 : G.fast ? 0.35 : G.meta.brisk ? 0.55 : 1;   // ?turbo: a play-test's pace
+const wait = ms => new Promise(r => setTimeout(r, ms * pace()));
+const fxPace = () => { FX.FX.off = !!G.turbo; FX.FX.speed = 1 / pace(); };   // the blows' effects keep the game's pace
 const ic = (id, cls = '') => `<svg class="i ${cls}"><use href="#${id}"/></svg>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const G = { run: null, meta: { wins: 0, best: 0, mute: false }, B: null, node: null, sel: null, busy: false, aim: false, fast: false };
-window.ACES = { G, BT, RUN };
+window.ACES = { G, BT, RUN, auto: () => { const B = G.B; if (B && B.turn === 0 && !G.busy && B.over < 0) act(BT.autoTurn(B), true); } };   // auto: the hero's turn on auto-play (play-tests)
 
 // ---------------------------------------------------------------------------------------------- fit, save
 function fit() {
@@ -49,10 +53,11 @@ async function creature(cv, idx) {
 }
 const heroImg = cls => `${A}sprites/select/hd/${cls}.webp`;
 // The cards are pictures laid out by tools/cardkit (to_game.py): whole standard cards for the hand, and on the Slab, where a card
-// is a thumbnail, the same card with a jumbo rank (board/). A Hollow card is a joker, the big or the little one by its id.
+// is a thumbnail, the same card with a jumbo rank (board/). A Hollow card is a joker: the deck's two are the big and the little
+// one (`j`); a conjured one takes either.
 const CARDS = A + 'cards/', RKEY = { 11: 'j', 12: 'q', 13: 'k', 14: 'a' };
-const cardKey = c => c.w ? (c.id % 2 ? 'joker_big' : 'joker_little') : `${SUITS[c.s].id}_${RKEY[c.r] || c.r}`;
-const cardName = c => c.w ? 'Joker: a Hollow card, wild' : `${rankName(c.r)} of ${SUITS[c.s].name}`;
+const cardKey = c => c.w ? 'joker_' + (c.j || (c.id % 2 ? 'big' : 'little')) : `${SUITS[c.s].id}_${RKEY[c.r] || c.r}`;
+const cardName = c => c.w ? (c.fleeting ? 'A conjured Hollow card: wild' : `The ${c.j === 'little' ? 'little' : 'big'} joker: a Hollow card, wild`) : `${rankName(c.r)} of ${SUITS[c.s].name}`;
 const cardHTML = (c, cls = '', board = false, style = '') =>
   `<div class="card ${c.w ? 'w' : 's' + c.s} ${board ? 'bd' : ''} ${cls}" data-id="${c.id}" role="img" aria-label="${cardName(c)}" style="background-image:url(${CARDS}${board ? 'board/' : ''}${cardKey(c)}.webp);${style}"></div>`;
 const BACK = '<div class="card back" role="img" aria-label="a card, face down"></div>';
@@ -63,7 +68,7 @@ function preloadCards() {
 const bar = (hp, max, cls = '') => `<div class="bar ${cls}"><i class="lag" style="transform:scaleX(${hp / max})"></i><i class="fill" style="transform:scaleX(${hp / max})"></i><b>${hp} / ${max}</b></div>`;
 function setBar(el, hp, max) { if (!el) return; const f = `scaleX(${Math.max(0, hp / max)})`; $('.lag', el).style.transform = f; $('.fill', el).style.transform = f; $('b', el).textContent = `${hp} / ${max}`; }
 
-function show(html, cls) { app.innerHTML = `<div class="scr ${cls}">${html}</div>`; }
+function show(html, cls) { FX.unmount(); app.innerHTML = `<div class="scr ${cls}">${html}</div>`; }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; app.appendChild(d); setTimeout(() => d.remove(), 1900); }
 function modal(title, body, buttons, grand = true) {
   return new Promise(res => {
@@ -81,7 +86,7 @@ function modal(title, body, buttons, grand = true) {
 // ---------------------------------------------------------------------------------------------- title
 function title() {
   G.B = null; music('title');                 // a fight left for the title stays in the save, and stops playing here
-  const fan = [0, 1, -1, 2, 3].map((x, i) => cardHTML(x < 0 ? { id: 1, w: true } : { id: 0, r: 14, s: x }, '', false, `transform:rotate(${(i - 2) * 17}deg);animation-delay:${i * 70}ms`)).join('');
+  const fan = [0, 1, -1, 2, 3].map((x, i) => cardHTML(x < 0 ? { id: 1, w: true, j: 'big' } : { id: 0, r: 14, s: x }, '', false, `transform:rotate(${(i - 2) * 17}deg);animation-delay:${i * 70}ms`)).join('');
   show(`<div class="town"></div>
     <h1><img class="logo" src="${A}ui/title.webp" alt="Velscour: Aces of the Hollow"></h1>
     <div class="fan">${fan}</div>
@@ -112,8 +117,8 @@ function help() {
     ${suits.map((s, i) => `<div class="suitrow"><i class="sd"><svg style="fill:var(--c${i})"><use href="#s${i}"/></svg></i><span><b>${SUITS[i].name} · ${s[0]}</b>: ${s[1]}</span></div>`).join('')}
     <p>The lit stones of the rim are where a card may go; what it would strike there is yours to read. A card laid first can be taken back with a tap.</p>
     <p><b>Your foe</b> has a plan of its own and a <b>skill</b> that comes round every few turns: the chips by its name say which, and when. Mind the lines along the rim: whoever lays a line's last card strikes with it.</p>
-    <p>Laying cards and striking fills your <b>Resolve</b>; spend it on your calling's skill. <b>Redraw</b> throws your hand away for a new one and ends your turn (a Rogue plays on). A <b>Hollow</b> card, a joker, stands for whatever card serves the line best.</p>
-    <p>Every fight is begun whole. Fall, and you rise at the roadside to fight that stop again; the foe keeps its bruises.</p>`, [{ t: 'Understood', v: 1, cls: 'primary' }]);
+    <p>Laying cards and striking fills your <b>Resolve</b>; spend it on your calling's skill. <b>Redraw</b> throws your hand away for a new one and ends your turn (a Rogue plays on). <b>Jokers.</b> The deck holds two, and either of you may draw them: a joker is a <b>Hollow</b> card, <b>wild</b>, standing for whatever rank and suit serve its line best (it even counts toward a suit's rune). It is never thrown away by a Redraw. Spend it on a line worth it: on the Slab it serves whoever finishes the lines it lies in.</p>
+    <p>Every fight is begun whole. Fall, and you rise at the roadside to fight that stop again; the foe keeps its bruises, but that stop earns two stars at most. Three stars on a champion or a lord bring finer spoils.</p>`, [{ t: 'Understood', v: 1, cls: 'primary' }]);
 }
 
 function pickClass() {
@@ -270,7 +275,7 @@ function chapterCard(r) {
 async function menu() {
   const v = await modal('Aces of the Hollow', `<p class="dim" style="text-align:center">${esc(G.run.name)}, level ${G.run.lvl} · ${RUN.chapterOf(G.run).name}</p>`, [{ t: G.meta.mute ? 'Sound: off' : 'Sound: on', v: 'mute' }, { t: G.meta.brisk ? 'Pace: brisk' : 'Pace: steady', v: 'pace' }, { t: 'Rules', v: 'how' }, { t: 'Title', v: 'title' }, { t: 'Back', v: 0, cls: 'primary' }].map(b => ({ ...b, cls: (b.cls || '') + ' sm' })));
   if (v === 'mute') { G.meta.mute = !G.meta.mute; setMute(G.meta.mute); save(); }
-  else if (v === 'pace') { G.meta.brisk = !G.meta.brisk; save(); toast(G.meta.brisk ? 'Brisk: the foe plays quicker' : 'Steady: every card in its time'); }
+  else if (v === 'pace') { G.meta.brisk = !G.meta.brisk; save(); fxPace(); toast(G.meta.brisk ? 'Brisk: the foe plays quicker' : 'Steady: every card in its time'); }
   else if (v === 'how') help();
   else if (v === 'title') { save(); title(); }
 }
@@ -388,6 +393,7 @@ function battle(node, saved) {
     <div class="hand" id="hand"></div>
     <div class="bot"><button class="btn" id="bredraw">Redraw</button><span class="say" id="say"></span><button class="btn primary" id="bend">Pass</button></div>`, 'battle');
   creature($('#fart canvas'), f.idx);
+  FX.mount(app.firstChild); fxPace();   // the blows' effects (fx.js), at the game's pace
   sync(true);
   app.firstChild.onclick = e => { if (Date.now() - dragged < 350) return; onTap(e); };
   dragging($('#hand'));
@@ -443,6 +449,7 @@ const TIPS = [
   ['foe', B => B.round >= 2, B => B.turn !== 0, 'Your foe\'s hand lies face down beside its name. Every card you lay also stands in a line along the rim, and whoever lays a line\'s last card strikes with it: see what yours would leave it.'],
   ['fsk', B => { const n = BT.nextFoeSkill(B); return n && n.in === 1; }, B => B.turn !== 0, B => `Its skill comes on its next turn: ${BT.FOE_SKILLS[BT.nextFoeSkill(B).id].name}. Tap the chip by its name to read what it does.`],
   ['skill', B => BT.canSkill(B), B => !BT.canSkill(B), B => `${BT.SKILLS[B.sides[0].skill].name} is ready: tap it to spend your Resolve.`],
+  ['joker', B => B.sides[0].hand.some(c => c.w), B => !B.sides[0].hand.some(c => c.w), 'A joker is wild. Hold it for a line it lifts two steps, like three of a kind to four. Laid, it serves either of you.'],
 ];
 let tipOn = null;
 function coach(mine) {
@@ -569,9 +576,56 @@ function float(where, text, cls) {
 }
 function bump(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 500); }
 
+// ---------------------------------------------------------------------------------------------- the blows' effects (fx.js, strikes.js)
+const sideAt = w => w === 0 ? FX.at($('#hart'), 0.5, 0.45) : FX.at($('#fart'), 0.5, 0.58);
+const cellAt = i => FX.at($(`.cell[data-c="${i}"]`));
+/** The blow of a struck line, the striker's own. Resolves as it lands (never later than 1.6 s, whatever becomes of the screen). */
+function blowFx(e, ev) {
+  const f = G.node.foe, a = RUN.artOf(f.idx), B = G.B, them = 1 - e.w;
+  // the share of the target's life this blow takes (the hurt it brings follows it in the events): it sets the blow's weight
+  const hu = ev.slice(ev.indexOf(e) + 1).find(x => x.t === 'hurt' && x.w === them && x.why === 'line');
+  const o = { cards: e.cells.map(cellAt), rank: e.hand.rank, suits: e.hand.suits, hit: e.hit, dmg: hu ? hu.n / B.sides[them].max : 0.1 };
+  const p = e.w === 0 ? heroStrike({ ...o, cls: G.run.cls, from: sideAt(0), to: sideAt(1) })
+    : foeStrike({ ...o, arch: a.arch, el: a.el, grp: a.grp, boss: f.kind === 'boss', from: sideAt(1), to: sideAt(0), panel: FX.at($('.me'), 0.3, 0.5) });
+  // resolve at the moment of impact, once any hit-stop has passed, so the bar and the number land after the freeze
+  return Promise.race([p.then(() => FX.sleep(0.006)), new Promise(r => setTimeout(r, 1700 * pace()))]);
+}
+/** A foe's skill as it comes round. */
+function fskillFx(e) {
+  if (!FX.live()) return;
+  const [fx, fy, fw] = sideAt(1), [hx, hy] = sideAt(0), R = FX.RAMP;
+  switch (e.id) {
+    case 'howl': FX.aura(fx, fy, 50, '#ff4020', 0.9); FX.shockRing(fx, fy, 70, '#ff8050'); FX.shockRing(fx, fy, 100, '#ff5418', { delay: 0.15 }); FX.shake(4, 0.3); break;
+    case 'onslaught': FX.aura(fx, fy, 56, '#ff3010', 1); FX.smear({ x: fx, y: fy, r: fw * 0.5, a0: -2.6, a1: 0.4, sq: 0.5, rot: 0.3, pal: FX.palOf('hostile') }); FX.smear({ x: fx, y: fy, r: fw * 0.5, a0: 0.5, a1: 3.4, sq: 0.5, rot: -0.3, pal: FX.palOf('hostile'), delay: 0.12 }); FX.shake(3, 0.25); break;
+    case 'bulwark': FX.hexShield(fx, fy, 64, '#8ad0ff', 1); FX.motes(fx, fy, 10, ['#ffffff', '#c8ecff', '#8ad0ff'], 40, -20, 0.8, 1.4); break;
+    case 'venom': FX.missile(fx, fy, hx, hy, { kind: 'glob', el: 'poison', dur: 0.4, arc: 50, s: 1.2, hit: () => { FX.motes(hx, hy, 12, R.toxic, 20, -30, 0.9, 1.6); FX.smoke(hx, hy, 4, ['#a8e060', '#406020'], 8, 14, 0.4); } }); break;
+    case 'frost': for (let i = 0; i < 4; i++) FX.missile(fx, fy, hx + FX.rand(-14, 14), hy, { kind: 'shard', dur: 0.28, arc: FX.rand(-30, 30), delay: i * 0.05, hit: i ? null : () => FX.frostBurst(hx, hy, 1) }); break;
+    case 'stack': FX.tendrils(fx, fy + 20, 1, '#9030d0', 0.9); FX.glyphs(fx, fy, 44, '#c060ff', 1); break;
+    case 'filch': { const [ax, ay] = FX.at($('#hand')); FX.missile(fx, fy, ax, ay, { kind: 'dagger', color: '#b48cff', dur: 0.2, arc: 30, hit: () => { FX.sparks(ax, ay, 6, R.void); FX.missile(ax, ay, fx, fy, { kind: 'orb', el: 'arcane', dur: 0.3, arc: -30 }); } }); break; }
+    case 'seal': for (const i of e.cells || []) { const [x, y, w] = cellAt(i); FX.glyphs(x, y, w / (FX.FX.u / 10) * 0.55, '#c060ff', 1.1); } break;
+    case 'mend': FX.aura(fx, fy, 46, '#70e070', 0.9); FX.motes(fx, fy + 20, 16, ['#ffffff', '#d0ffd0', '#70e070', '#208020'], 40, -50, 1, 1.6); break;
+    case 'drain': FX.siphon(hx, hy, fx, fy, { n: 12, dur: 0.7 }); FX.tendrils(hx, hy + 16, 0.7, '#c8101e', 0.7, 4); break;
+    case 'jumble': { const [x, y] = cellAt(12); FX.vortex(x, y, 90, R.void, 0.9); FX.shake(3, 0.3); break; }
+  }
+}
+/** The hero's skill. Resolves when it has said its piece. */
+async function skillFx(e) {
+  if (!FX.live()) return;
+  const [hx, hy] = sideAt(0), [fx, fy] = sideAt(1);
+  switch (e.id) {
+    case 'heal': FX.shafts(hx, hy + 20, 140, 0.8, '#ffe7a0', 1); FX.crossFlare(hx, hy, 0.8); break;
+    case 'bloodlust': FX.aura(hx, hy, 34, '#ff2a10', 0.9); FX.shake(3, 0.2); break;
+    case 'exhume': FX.tendrils(hx, hy + 18, 0.8, '#9030d0', 0.9); FX.glyphs(hx, hy, 30, '#c060ff', 0.9); break;
+    case 'mark': FX.glyphs(fx, fy, 50, '#ff5040', 1); FX.crossFlare(fx, fy, 0.7, '#ff7050'); break;
+    case 'palm': if (e.cell != null) { const [x, y] = cellAt(e.cell), [ax, ay] = FX.at($('#hand')); FX.glyphs(x, y, 22, '#b48cff', 0.6); FX.missile(x, y, ax, ay, { kind: 'orb', el: 'arcane', dur: 0.3, arc: 20 }); } break;
+    case 'immolate': if (e.cell != null) { const [x, y] = cellAt(e.cell); FX.blast(x, y, 34); await FX.sleep(0.15); await FX.missile(x, y, fx, fy, { kind: 'fireball', dur: 0.3, arc: 20, s: 1.2 }); FX.blast(fx, fy, 50); FX.shake(4, 0.2); } break;
+  }
+}
+
 /** Show a list of battle events one after another. `foe`: the foe is laying (slower, so it can be followed). */
 async function play(ev, foe) {
   const B = G.B, V = { hp: [null, null] };
+  let bn = null;                                    // a hand's banner still up while its blow lands
   const bars = [$('#hbar .bar'), $('#fbar .bar')], art = [$('#hart'), $('#fart')];
   // the bars follow the events, not the finished battle: walk life back to where it stood before them
   const hp = [B.sides[0].hp, B.sides[1].hp];
@@ -590,14 +644,18 @@ async function play(ev, foe) {
         setCell(e.cell, e.card, e.w === 1 ? 'in fresh' : 'in'); sfx('place'); await wait(e.w === 1 ? 520 : 170);
         break;
       case 'line': {
+        if (bn) { await bn; bn = null; }
         const sc = !!e.hit;
         for (let i = 0; i < 5; i++) { const c = $(`.cell[data-c="${e.cells[i]}"] .card`); if (c) c.classList.add('lit', ...(sc ? [] : ['dull'])); sfx('tick', { rate: 1 + i * 0.12 + (sc ? 0 : -0.3) }); await wait(75); }
         if (e.w === 0 && sc) { G.run.stats.lines++; if (e.hand.rank > (G.run.stats.hand || 0)) G.run.stats.hand = e.hand.rank; }
         const runes = sc ? e.hit.lv.map((l, s) => l ? `${SUITS[s].rune}${l > 1 ? ' ' + 'I'.repeat(l) : ''}` : '').filter(Boolean) : [];
         const sub = sc ? [`× ${e.hit.mult}`, e.combo ? 'Double line' : '', e.hit.mark ? 'Doubled' : '', e.hit.chilled ? 'Chilled' : '', ...runes].filter(Boolean).join(' · ') : 'The line is spent for nothing';
         if (sc) sfx(e.hand.rank >= 6 ? 'chord' : e.hand.rank >= 3 ? 'note2' : 'note');
-        await banner(e.hand.name, sub, `t${e.hand.rank} ${e.w === 1 ? 'foe' : ''}`, sc ? 620 + e.hand.rank * 40 : 420, e.k < 5 ? (e.k <= 2 ? 79 : 21) : 50);
-        if (sc) { bump(art[e.w], e.w === 0 ? 'lunge-u' : 'lunge-d'); sfx('swing'); await wait(150); }
+        bn = banner(e.hand.name, sub, `t${e.hand.rank} ${e.w === 1 ? 'foe' : ''}`, sc ? 620 + e.hand.rank * 40 : 420, e.k < 5 ? (e.k <= 2 ? 79 : 21) : 50);
+        if (sc) {                                   // the striker's own blow crosses the Slab (strikes.js); the damage shows as it lands
+          await wait(140); bump(art[e.w], e.w === 0 ? 'lunge-u' : 'lunge-d');
+          if (FX.live() && !FX.FX.calm) await blowFx(e, ev); else if (FX.live()) { blowFx(e, ev); await wait(120); } else { sfx('swing'); await bn; bn = null; await wait(150); }
+        } else { await bn; bn = null; }
         for (const i of e.cells) { const c = $(`.cell[data-c="${i}"] .card`); if (c) c.classList.remove('lit', 'dull'); }
         break; }
       case 'deal':
@@ -618,11 +676,11 @@ async function play(ev, foe) {
       case 'back': setCell(e.cell, null); break;
       case 'unseal': setCell(e.cell, null); break;
       case 'pass': float(e.w, 'Pass', 'note'); await wait(e.w === 1 ? 650 : 250); break;
-      case 'guard': float(e.w, `Guard −${e.n}`, 'note'); sfx('hit', { rate: 1.5 }); await wait(260); break;
+      case 'guard': float(e.w, `Guard −${e.n}`, 'note'); sfx('hit', { rate: 1.5 }); if (FX.live()) { const [x, y] = sideAt(e.w); FX.hexShield(x, y, e.w ? 60 : 40, '#8ad0ff', 0.6); } await wait(260); break;
       case 'fskill': {
         const k = BT.FOE_SKILLS[e.id];
         sfx(e.id === 'mend' ? 'holy' : e.id === 'frost' ? 'cold' : e.id === 'venom' ? 'fire' : e.id === 'howl' || e.id === 'onslaught' ? 'boss_roar' : 'shadow');
-        bump(art[1], 'lunge-d'); await banner(k.name, k.text, 'foe fsk', 1250, 24);
+        bump(art[1], 'lunge-d'); const kb = banner(k.name, k.text, 'foe fsk', 1250, 24); await wait(250); fskillFx(e); await kb;
         if (e.id === 'seal') for (const i of e.cells) { setCell(i, { seal: 1 }); await wait(160); }
         if (e.id === 'jumble') { for (const [i] of e.cells) { const c = $(`.cell[data-c="${i}"] .card`); if (c) c.classList.add('gone'); } await wait(400); for (const [i, c] of e.cells) setCell(i, c, 'in'); sfx('place'); }
         if (e.id === 'filch' && e.card) { const c = $(`#hand .card[data-id="${e.card.id}"]`); if (c) c.classList.add('gone'); float(0, 'Stolen', 'note'); await wait(420); }
@@ -631,20 +689,24 @@ async function play(ev, foe) {
       case 'hurt':
         hp[e.w] -= e.n; setBar(bars[e.w], Math.max(0, hp[e.w]), B.sides[e.w].max);
         float(e.w, '-' + e.n, e.why === 'burn' ? 'burn' : 'dmg'); bump(art[e.w], 'shake'); bump(art[e.w], 'flash');
+        if (FX.live()) { const [x, y] = sideAt(e.w); if (e.why === 'burn') { FX.burning(x, y + (e.w ? 30 : 14), e.w ? 26 : 16, 0.55); FX.embers(x, y, 6); } else if (e.why === 'thorns') FX.sparks(x, y, 8, FX.RAMP.steel); }
         if (e.why === 'burn') sfx('fire'); else if (e.why === 'thorns') sfx('hit'); else sfx(e.n >= B.sides[e.w].max * 0.25 ? 'hit_heavy' : 'hit');
         if (e.w === 0) { const v = document.createElement('div'); v.className = 'hurtv'; app.firstChild.appendChild(v); setTimeout(() => v.remove(), 500); if (navigator.vibrate) navigator.vibrate(30); }
         if (e.w === 1 && e.why === 'line') { G.run.stats.dmg += e.n; if (e.n > G.run.stats.best) G.run.stats.best = e.n; }
         await wait(e.why === 'line' ? 380 : 300);
         break;
-      case 'heal': hp[e.w] += e.n; setBar(bars[e.w], hp[e.w], B.sides[e.w].max); float(e.w, '+' + e.n, 'heal'); sfx('heal'); await wait(260); break;
-      case 'status': float(e.w, { burn: 'Burning', chill: 'Chilled', frozen: 'Frozen' }[e.s], e.s === 'burn' ? 'note burn' : 'ice'); sfx(e.s === 'burn' ? 'fire' : 'cold'); await wait(200); break;
-      case 'frozen': float(e.w, 'Frozen: turn lost', 'ice'); sfx('cold'); await wait(700); break;
+      case 'heal': hp[e.w] += e.n; setBar(bars[e.w], hp[e.w], B.sides[e.w].max); float(e.w, '+' + e.n, 'heal'); sfx('heal'); if (FX.live()) { const [x, y] = sideAt(e.w); FX.motes(x, y + 14, 8 + Math.min(10, e.n), ['#ffffff', '#d0ffd0', '#70e070', '#208020'], e.w ? 34 : 22, -60, 0.9, 1.5); } await wait(260); break;
+      case 'status': float(e.w, { burn: 'Burning', chill: 'Chilled', frozen: 'Frozen' }[e.s], e.s === 'burn' ? 'note burn' : 'ice'); sfx(e.s === 'burn' ? 'fire' : 'cold');
+        if (FX.live()) { const [x, y] = sideAt(e.w); if (e.s === 'burn') FX.burning(x, y + (e.w ? 30 : 14), e.w ? 26 : 16, 0.7); else if (e.s === 'frozen') FX.frostBurst(x, y, 1.3); else FX.flakes(x, y, 10); }
+        await wait(200); break;
+      case 'frozen': float(e.w, 'Frozen: turn lost', 'ice'); sfx('cold'); if (FX.live()) { const [x, y] = sideAt(e.w); FX.frostBurst(x, y, 1); } await wait(700); break;
       case 'redraw': sfx('ui_open'); if (e.w === 0) $('#hand').innerHTML = ''; await wait(250); break;
-      case 'skill': float(0, BT.SKILLS[e.id].name, 'note'); sfx(e.id === 'heal' ? 'holy' : e.id === 'immolate' ? 'fire' : e.id === 'exhume' ? 'shadow' : 'buff'); await wait(350); break;
+      case 'skill': float(0, BT.SKILLS[e.id].name, 'note'); sfx(e.id === 'heal' ? 'holy' : e.id === 'immolate' ? 'fire' : e.id === 'exhume' ? 'shadow' : 'buff'); await skillFx(e); await wait(350); break;
       case 'potion': sfx('potion'); await wait(150); break;
       case 'over': await wait(200); break;
     }
   }
+  if (bn) await bn;
   // the events told the whole story; make sure of it
   for (let i = 0; i < 25; i++) { const c = B.board[i], el = $(`.cell[data-c="${i}"]`); if (!el) break; const has = !!$('.card', el); if (!!(c && !c.seal) !== has || el.classList.contains('sealed') !== !!(c && c.seal)) setCell(i, c); }
 }
@@ -654,16 +716,24 @@ async function finish() {
   sync();
   if (B.over === 0) {
     $('#fart').classList.add('dead'); sfx('mob_die'); music(null);
+    if (FX.live()) {                              // it comes apart: a burst, its last light rising, smoke left where it stood
+      const [x, y, w, h] = sideAt(1), big = G.node.foe.kind !== 'fight';
+      FX.blast(x, y, big ? 80 : 50, { ramp: FX.RAMP.void, spark: FX.RAMP.void, ember: FX.RAMP.void, smokeRamp: ['#3a2a40', '#1a1420'] });
+      FX.motes(x, y, big ? 40 : 22, ['#ffffff', '#ffe7a0', '#ffb050', '#a04010'], w * 0.3, -80, 1.2, 1.8); FX.smoke(x, y + h * 0.3, 8, FX.RAMP.smoke, 14, 30, 0.5);
+      FX.shake(big ? 8 : 4, 0.35); if (big) FX.flash('#ffe0b0', 0.2);
+    }
     await wait(900);
     const sp = RUN.winFight(r, node, B.sides[0].hp, B.sides[0].potions);
     node.took = 1; G.B = null; r.pending = { spoils: sp }; save();
     spoils(sp);
   } else {
-    sfx('die'); music(null); await wait(900);
+    sfx('die'); music(null);
+    if (FX.live()) { const [x, y] = sideAt(0); FX.flash('#8a0a0a', 0.3, 0.4); FX.smoke(x, y, 6, ['#3a1a1a', '#1a0a0a'], 10, 20, 0.6); FX.shake(6, 0.3); }
+    await wait(900);
     RUN.fallFight(r, node, B.sides[0].potions);
     G.B = null; r.pending = null; save();
     const f = node.foe, v = await modal('You Fell', `<p style="text-align:center">${esc(f.name)} stands over you. But the road does not end here: you rise at the roadside, whole again.</p>
-      <p class="dim" style="text-align:center">It keeps its bruises: ${Math.round((1 - f.max / f.max0) * 100)}% of its life is gone when you meet again.</p>`, [{ t: 'To the road', v: 0 }, { t: 'Fight again', v: 1, cls: 'primary' }]);
+      <p class="dim" style="text-align:center">It keeps its bruises: ${Math.round((1 - f.max / f.max0) * 100)}% of its life is gone when you meet again. This stop now earns two stars at most.</p>`, [{ t: 'To the road', v: 0 }, { t: 'Fight again', v: 1, cls: 'primary' }]);
     if (v) enter(node); else road();
   }
 }
@@ -672,9 +742,10 @@ async function spoils(sp) {
   const r = G.run;
   sfx(sp.ups.length ? 'levelup' : 'loot');
   const lines = [chest(sp.picks ? 'rareOpen' : 'open', 'pop'), `<p class="won">${starsHTML(sp.stars || 1)}</p><p style="text-align:center;font-size:1.7rem"><span class="gold">+ ${sp.gold} gold</span>${sp.potion ? ' · a Red Draught' : ''}</p>${sp.fullBelt ? `<p class="dim" style="text-align:center">Your belt holds ${RUN.MAX_POTIONS} draughts; the spare one is sold.</p>` : ''}`];
+  if (sp.capped) lines.push('<p class="dim" style="text-align:center">You fell here once: two stars at most.</p>');
   for (const l of sp.ups) lines.push(`<p style="text-align:center"><b class="good">Level ${l}.</b> +6 Life${l % 2 ? ', +1 Attack' : ''}.</p>`);
   if (sp.picks && sp.picks.length && !sp.taken) {
-    lines.push('<div class="rule"></div><p>Among the spoils. Take one:</p>');
+    lines.push(`<div class="rule"></div><p>${sp.fine ? 'Three stars: the finer spoils. ' : 'Among the spoils. '}Take one:</p>`);
     lines.push(sp.picks.map(id => itemRow(ITEMS_BY[id], `<button class="btn sm primary" data-pick="${id}">Take</button>`)).join(''));
     const v = await modal('Victory', lines.join(''), [{ t: 'Take nothing', v: '' }]);
     if (v && !(await acquire(v))) return spoils(sp);

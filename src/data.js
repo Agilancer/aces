@@ -98,7 +98,7 @@ export const STYLES = {
 export const CHAPTERS = [
   { id: 'road', name: 'The Herrington Road', sub: 'Goblins in the hedgerows', tex: 'castle_mossy', hue: '#3c4a2a', styles: { mobs: ['brawler', 'mender'], elite: ['cutpurse'], boss: 'warlord' }, land: ['#4c7a2c', '#2f5a22', '#c9a56a', '#59c8c0'],
     mobs: [['set2', 'goblins'], ['set2', 'kobolds'], ['set2', 'slimes']], elite: [['set2', 'warriors']], boss: [['set2', 'warriors']] },
-  { id: 'barrow', name: 'Gallowmere Barrow', sub: 'The dead keep the old tables', tex: 'castle_basalt', hue: '#3a3550', styles: { mobs: ['brawler', 'leech', 'hexer', 'mender'], elite: ['gambler'], boss: 'gravecaller' }, land: ['#4a5a5e', '#2c3a44', '#a39a86', '#7a8fd0'],
+  { id: 'barrow', name: 'Gallowmere Barrow', sub: 'The dead keep the old tables', tex: 'castle_basalt', hue: '#3a3550', styles: { mobs: ['leech', 'hexer', 'gambler', 'mender'], elite: ['gambler'], boss: 'gravecaller' }, land: ['#4a5a5e', '#2c3a44', '#a39a86', '#7a8fd0'],
     mobs: [['set1', 'skeletons'], ['set1', 'bone_horrors'], ['set2', 'undead']], elite: [['set1', 'liches']], boss: [['set2', 'titans']] },
   { id: 'keep', name: 'Thornwall Keep', sub: 'A garrison that never stood down', tex: 'castle_ashlar', hue: '#4a3b30', styles: { mobs: ['warden', 'cutpurse', 'sealer', 'leech'], elite: ['sealer', 'warden'], boss: 'castellan' }, land: ['#7a6a48', '#54432c', '#c9b48a', '#6fb0c8'],
     mobs: [['castle', 'creatures_1'], ['castle', 'creatures_2']], elite: [['set1', 'flesh_brutes'], ['set1', 'demons']], boss: [['castle', 'bosses']] },
@@ -117,7 +117,7 @@ export function setBestiary(json) {
   BEST = { rows: json.rows, files: json.files, by };
 }
 /** A creature's picture: { file, x, y, w, h } in the sheet under assets/. */
-export function artOf(i) { const r = BEST.rows[i]; return { file: BEST.files[r[2]], x: r[3], y: r[4], w: r[5], h: r[6], name: r[1], el: r[11] }; }
+export function artOf(i) { const r = BEST.rows[i]; return { file: BEST.files[r[2]], x: r[3], y: r[4], w: r[5], h: r[6], name: r[1], el: r[11], arch: r[9], grp: r[13] }; }
 export function pickCreature(pools, R, avoid = []) {
   let list = [];
   for (const p of pools) list = list.concat(typeof p === 'string' ? [] : (BEST.by[p[0] + '/' + p[1]] || []));

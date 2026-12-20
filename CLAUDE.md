@@ -14,7 +14,7 @@ python3 tools/cardkit/make_kit.py              # dist/aces-card-art-kit.zip: the
 python3 tools/cardkit/to_game.py [return.zip]  # assets/cards/ rebuilt from the painted parts (tools/cardkit/painted, or a new return)
 python3 tools/icon.py                          # favicon, app icons and the link-preview card, cut from assets/ui/title.webp
 ```
-`window.ACES = { G, BT, RUN }` is the debug hook. Save: one localStorage entry, `aces_of_the_hollow_v1`.
+`window.ACES = { G, BT, RUN, auto }` is the debug hook (`auto()` plays the hero's turn on auto-play). Save: one localStorage entry, `aces_of_the_hollow_v1`.
 
 ## The game
 You and a foe share one deck and a 5 x 5 Slab laid with green baize. Each round nine cards are dealt face up on its middle 3 x 3;
@@ -25,7 +25,8 @@ the lines crossing it: a rim line either card finishes strikes too, with the res
 are left free, or both pass in a row, the Slab is swept and dealt anew. Hands are hidden both ways: the foe's is shown face
 down, and each side's wits guess the other's from the cards they have not seen (`known` in battle.js; what a side was seen to
 take, `shown`, is known). Three or more of a suit in a struck line wake its rune (Blades rend, Embers burn, Tides chill, Graves
-leech). A Hollow card is wild. The road is linear: five
+leech). A Hollow card is wild: the deck's two jokers are Hollow cards (54 cards), and skills or a charm conjure fleeting ones that
+never go back into the deck; the wits weigh a joker's worth before spending it (`spendWild` in battle.js). The road is linear: five
 lands of twelve numbered stops on a winding map (fights, a champion, shrine, pedlar, camp, the land's lord), each foe stronger than
 the last and each with a style (`STYLES` in data.js: a plan for its wits and skills on a timer). Every fight is begun whole; a fall
 means fighting that stop again (the foe keeps a bruise), and a win earns one to three stars. Six callings, a weapon, an armour and
@@ -38,6 +39,11 @@ three charms.
   `main.js` every screen (the map is drawn by `mapSVG` from the land's colours; the Slab is moved by the battle's events as they
   play; `hints` marks the stones a card may go on: what it would strike is never foretold); `audio.js` + `foley.js` (Hollowbound's
   sound models, copied by gather.py: do not edit here) and the music sets.
+- `src/fx.js` the effects layer, a port in spirit of Velscour's fxkit: one canvas over the battle screen (glow sprites, particles,
+  forked lightning, crescent smears, ribbons, hit-stop, shake, flash), sized in tenths of the column like the CSS. `strikes.js` says
+  who strikes how: each calling's blow by the line's rank and suits, each foe's by its creature (`arch`, element and sheet from
+  bestiary.json, read by `artOf`), and riders for the runes it wakes. Effects decide nothing and resolve at the moment of impact;
+  turbo turns them off, `fast` / brisk speed them up, and reduced motion drops the shake and dims the flashes.
 - `css/aces.css`: 1rem is a 39th of the play column (`fit` in main.js), so sizes are tenths of a 390-wide phone; cards are
   sized in em. The metal is Hollowbound's kit (`assets/ui/hb`): a frame is a thin lip, a button a chamfered plate, whatever
   holds a picture a riveted socket; parchment is for the cards.
@@ -56,5 +62,7 @@ three charms.
   leave a return inside it, and copy its parts into `painted/`.
 - After changing the rules or the wits: `node tools/wits.mjs`. After changing numbers: `node tools/check.mjs -v` (the
   auto-player reads the Slab perfectly and guesses the foe's hand as the foe guesses yours, so it outplays most people).
-  Aim: ordinary fights won nearly always in the first land and about four in five in the last, champions
-  from ~95% down to ~55%, lords from ~95% down to ~45%, and every calling finishing with a handful of falls.
+  Aim (`FOE` in run.js: a step up past the first land, champions and lords by land, foes' wits sharp from the start): ordinary
+  fights won ~94% in the first land with about two thirds of life left, and ~77% in the last; champions from ~85% to ~55%,
+  lords from ~88% to ~50%, each kind harder land by land; every calling finishing, with about ten falls a run
+  (the stop is fought again, the foe 10% bruised a fall, and that stop earns two stars at most).

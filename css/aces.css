@@ -310,3 +310,7 @@ p.won{text-align:center;margin:0}.won .stars{font-size:3rem;gap:.4rem}
 .chcard p{font-style:italic;font-size:1.6rem;color:var(--parch);margin:.2rem 0 0;animation:fade 1.2s .3s backwards}
 .chcard.out{animation:tipout .45s forwards}
 @keyframes chin{from{letter-spacing:.4em;opacity:0}}
+/* ---- the blows' effects (src/fx.js): one canvas over the battle, under the parchment notes */
+.cell .card.w{box-shadow:0 0 0 .16em #c39cff,0 0 1.2em .3em rgba(170,100,255,.85)}
+.cell .card.w:after{content:"WILD";position:absolute;left:50%;bottom:.55em;transform:translateX(-50%);font:900 1.7em/1 var(--head);letter-spacing:.1em;color:#f4e8ff;padding:.15em .45em .1em;background:rgba(36,14,60,.82);border:.08em solid #b98cff;border-radius:.3em;text-shadow:0 0 .4em #a060ff;pointer-events:none}
+.fxl{position:absolute;left:0;top:0;width:100%;height:100%;z-index:4;pointer-events:none}
