@@ -1,0 +1,10 @@
+{
+  "name": "aces-of-the-hollow",
+  "private": true,
+  "type": "module",
+  "description": "A portrait card duel in Velscour's world. No build step and no dependencies: this file only tells Node that the .js files are ES modules (tools/*.mjs import them).",
+  "scripts": {
+    "check": "node tools/check.mjs 40 -v",
+    "wits": "node tools/wits.mjs 180 -v"
+  }
+}
