@@ -6,7 +6,8 @@ Its own design, not a port of any other game: keep it so.
 ## Run / test
 ```bash
 python3 -m http.server 8200               # from the repo root; dev: /?cls=wizard&ch=2&row=6&gold=300&fast (&turbo: no waits, for play-tests)
-node tools/check.mjs [runs=40] [-v]       # the hand reader, then whole runs on auto-play per calling (fights won by land and by foe style)
+node tools/check.mjs [runs=40] [-v]       # the hand reader, then whole runs on auto-play per calling (fights won by land and by foe style;
+                                          #   -v also what the rules were seen doing; --cls=a,b --asc=n --json to split and merge runs)
 node tools/wits.mjs [fights=180] [-v]     # the wits: every choice in real fights held up against the rules (legal pairs, forecasts, hidden hands)
 python3 tools/gather.py /path/to/hollowbound   # assets/ from a Hollowbound checkout: only what data.js and audio.js name; also src/foley.js
 python3 tools/import.py /path/to/velscour      # the pedlar and the chests (assets/props) from a Velscour checkout
@@ -25,12 +26,16 @@ the lines crossing it: a rim line either card finishes strikes too, with the res
 are left free, or both pass in a row, the Slab is swept and dealt anew. Hands are hidden both ways: the foe's is shown face
 down, and each side's wits guess the other's from the cards they have not seen (`known` in battle.js; what a side was seen to
 take, `shown`, is known). Three or more of a suit in a struck line wake its rune (Blades rend, Embers burn, Tides chill, Graves
-leech). A Hollow card is wild: the deck's two jokers are Hollow cards (54 cards), and skills or a charm conjure fleeting ones that
+leech; a Wizard's wake at two, and a charm or a blade only makes a woken rune bite harder); only a Tides flush freezes a turn,
+and a thawed fighter plays its next two. No foe's turn takes more than `BURST` of the hero's life, and an Onslaught's second blow lands
+a quarter lighter. A Hollow card is wild: the deck's two jokers are Hollow cards (54 cards), and skills or a charm conjure fleeting ones that
 never go back into the deck; the wits weigh a joker's worth before spending it (`spendWild` in battle.js). The road is linear: five
 lands of twelve numbered stops on a winding map (fights, a champion, shrine, pedlar, camp, the land's lord), each foe stronger than
 the last and each with a style (`STYLES` in data.js: a plan for its wits and skills on a timer). Every fight is begun whole; a fall
 means fighting that stop again (the foe keeps a bruise), and a win earns one to three stars. Six callings, a weapon, an armour and
-three charms.
+three charms. The pedlar has a forge (once a visit) and, from the third land, a featured piece a tier ahead; the campfire whets,
+hardens or tempers (once a journey, then brews a draught). A journey is begun at an ascension (`ASCENSIONS` in run.js:
+Standard, Grim, Hollow), which `asc` carries into `mkFoe` and `fallFight`.
 
 ## Layout
 - `src/cards.js` deck and `evalLine`; `battle.js` the rules as pure functions returning events (`place`, `endTurn`, `redraw`,
@@ -65,4 +70,6 @@ three charms.
   Aim (`FOE` in run.js: a step up past the first land, champions and lords by land, foes' wits sharp from the start): ordinary
   fights won ~94% in the first land with about two thirds of life left, and ~77% in the last; champions from ~85% to ~55%,
   lords from ~88% to ~50%, each kind harder land by land; every calling finishing, with about ten falls a run
-  (the stop is fought again, the foe 10% bruised a fall, and that stop earns two stars at most).
+  (the stop is fought again, the foe 10% bruised a fall, and that stop earns two stars at most), the callings within two falls
+  of each other, and under 200 gold left at the end. `-v` must show no tithe on a line read as nothing, no Bloodlust that
+  struck once, no Filch that left the hero short of a pair, and freezes no more than the Tides flushes struck.

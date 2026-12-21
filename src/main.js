@@ -3,7 +3,7 @@ import { SUITS, HANDS, rankName, rng, reserveIds } from './cards.js';
 import * as BT from './battle.js';
 import { setBestiary, ITEM as ITEMS_BY, TRAITS, STYLES, CLASSES, CHAPTERS, ROAD } from './data.js';
 import * as RUN from './run.js';
-import { sfx, music, setMute, unlock } from './audio.js';
+import { sfx, music, setVolume, unlock } from './audio.js';
 import * as FX from './fx.js';
 import { heroStrike, foeStrike } from './strikes.js';
 
@@ -16,7 +16,7 @@ const fxPace = () => { FX.FX.off = !!G.turbo; FX.FX.speed = 1 / pace(); };   // 
 const ic = (id, cls = '') => `<svg class="i ${cls}"><use href="#${id}"/></svg>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const G = { run: null, meta: { wins: 0, best: 0, mute: false }, B: null, node: null, sel: null, busy: false, aim: false, fast: false };
+const G = { run: null, meta: { wins: 0, best: 0, music: 2, sound: 2, maxAsc: -1, asc: 0 }, B: null, node: null, sel: null, busy: false, aim: false, fast: false };
 window.ACES = { G, BT, RUN, auto: () => { const B = G.B; if (B && B.turn === 0 && !G.busy && B.over < 0) act(BT.autoTurn(B), true); } };   // auto: the hero's turn on auto-play (play-tests)
 
 // ---------------------------------------------------------------------------------------------- fit, save
@@ -32,7 +32,11 @@ function save() {
   if (r && G.B && r.pending && r.pending.at != null) r.pending.fight = { ...G.B, R: G.B.R.state() };
   try { localStorage.setItem(KEY, JSON.stringify({ run: r && !r.dead && !r.done ? r : null, meta: G.meta })); } catch (e) { /* private mode */ }
 }
-function load() { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { G.meta = { ...G.meta, ...d.meta }; G.run = d.run && d.run.v === 2 ? d.run : null; } } catch (e) { /* a bad save is no save */ } }
+function load() {
+  try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { G.meta = { ...G.meta, ...d.meta }; G.run = d.run && d.run.v === 2 ? d.run : null; } } catch (e) { /* a bad save is no save */ }
+  if (G.meta.mute != null) { if (G.meta.mute) G.meta.music = G.meta.sound = 0; delete G.meta.mute; }   // an older save's one switch for all sound
+}
+const volumes = () => setVolume(G.meta.music / 2, G.meta.sound / 2);
 addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
 
@@ -95,7 +99,7 @@ function title() {
       <button class="btn big ${G.run ? '' : 'primary'}" data-a="new">New Journey</button>
       <button class="btn" data-a="how">How to Play</button>
     </div>
-    <div class="foot">${G.meta.wins ? `Thrones taken: ${G.meta.wins} · ` : ''}${G.meta.best ? `Furthest: ${esc(G.meta.bestName || '')}` : 'A game of the Velscour deck'}</div>`, 'title');
+    <div class="foot">${G.meta.wins ? `Thrones taken: ${G.meta.wins}${G.meta.maxAsc > 0 ? ` (${RUN.ASCENSIONS[G.meta.maxAsc].name})` : ''} · ` : ''}${G.meta.best ? `Furthest: ${esc(G.meta.bestName || '')}` : 'A game of the Velscour deck'}</div>`, 'title');
   app.firstChild.onclick = async e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
     unlock(); sfx('ui_click');
@@ -114,17 +118,19 @@ function help() {
     <p>Cards stay where they lie, so each one also stands in the lines that cross it: the four lines along the rim fill up as you both play, and when one of your two cards finishes one, it strikes too, with the line across, once both are down. Cards that finish <b>two lines at once</b> strike with both, each half again as hard. A line that reads as nothing strikes nothing, but it is spent all the same: spoil the line your foe wanted.</p>
     <p>When the rim is full, or you both pass in a row, the Slab is swept and <b>dealt anew</b>.</p>
     <p><b>Runes.</b> Three or more cards of one suit in a struck line wake its rune (three, four, five: one, two, three steps):</p>
-    ${suits.map((s, i) => `<div class="suitrow"><i class="sd"><svg style="fill:var(--c${i})"><use href="#s${i}"/></svg></i><span><b>${SUITS[i].name} · ${s[0]}</b>: ${s[1]}</span></div>`).join('')}
+    ${suits.map((s, i) => `<div class="suitrow"><i class="sd"><svg style="fill:var(--c${i})"><use href="#s${i}"/></svg></i><span><b>${SUITS[i].name} (${'♠♥♦♣'[i]}) · ${s[0]}</b>: ${s[1]}</span></div>`).join('')}
+    <p class="dim">A Wizard's runes wake with two cards of a suit. A rune a charm or a blade sharpens still wakes at three.</p>
     <p>The lit stones of the rim are where a card may go; what it would strike there is yours to read. A card laid first can be taken back with a tap.</p>
     <p><b>Your foe</b> has a plan of its own and a <b>skill</b> that comes round every few turns: the chips by its name say which, and when. Mind the lines along the rim: whoever lays a line's last card strikes with it.</p>
-    <p>Laying cards and striking fills your <b>Resolve</b>; spend it on your calling's skill. <b>Redraw</b> throws your hand away for a new one and ends your turn (a Rogue plays on). <b>Jokers.</b> The deck holds two, and either of you may draw them: a joker is a <b>Hollow</b> card, <b>wild</b>, standing for whatever rank and suit serve its line best (it even counts toward a suit's rune). It is never thrown away by a Redraw. Spend it on a line worth it: on the Slab it serves whoever finishes the lines it lies in.</p>
+    <p>Laying cards and striking fills your <b>Resolve</b>; spend it on your calling's skill, before your strike or after it (the turn waits for you while a skill or a needed draught is ready: tap <b>End Turn</b>).
+    The pill by the gold counts the cards left in the deck and the jokers you have not yet seen. <b>Redraw</b> throws your hand away for a new one and ends your turn (a Rogue plays on). <b>Jokers.</b> The deck holds two, and either of you may draw them: a joker is a <b>Hollow</b> card, <b>wild</b>, standing for whatever rank and suit serve its line best (it even counts toward a suit's rune). It is never thrown away by a Redraw. Spend it on a line worth it: on the Slab it serves whoever finishes the lines it lies in.</p>
     <p>Every fight is begun whole. Fall, and you rise at the roadside to fight that stop again; the foe keeps its bruises, but that stop earns two stars at most. Three stars on a champion or a lord bring finer spoils.</p>`, [{ t: 'Understood', v: 1, cls: 'primary' }]);
 }
 
 function pickClass() {
-  let cur = 'paladin';
+  let cur = 'paladin', asc = Math.min(G.meta.asc || 0, RUN.ASCENSIONS.length - 1);
   const draw = () => {
-    const c = CLASSES[cur], k = BT.SKILLS[c.skill];
+    const c = CLASSES[cur], k = BT.SKILLS[c.skill], A = RUN.ASCENSIONS[asc];
     show(`<h2>Who walks the road?</h2><div class="rule"></div>
       <div class="grid">${Object.entries(CLASSES).map(([id, x]) => `<button class="cls ${id === cur ? 'on' : ''}" data-c="${id}"><img src="${heroImg(id)}" alt=""><b>${x.name}</b></button>`).join('')}</div>
       <div class="sheet panel"><h3>${c.name}</h3>
@@ -132,12 +138,14 @@ function pickClass() {
         <p class="play">${c.play}</p>
         <p><b class="gold">${c.passive}.</b> ${c.ptext}</p>
         <div class="skrow">${skillIcon(cur)}<p><b class="gold">${k.name}</b> <span class="dim">(${k.cost} Resolve)</span>. ${k.text}</p></div></div>
+      <div class="asc"><span class="dim">Ascension</span>${RUN.ASCENSIONS.map((x, i) => `<button class="chip ${i === asc ? 'hot on' : ''}" data-asc="${i}" aria-pressed="${i === asc}">${x.name}${i && G.meta.maxAsc >= i ? ' ★' : ''}</button>`).join('')}<p class="dim">${A.text}</p></div>
       <div class="foot"><button class="btn" data-a="back">Back</button><button class="btn primary big" data-a="go">Begin</button></div>`, 'pick');
     app.firstChild.onclick = e => {
-      const c = e.target.closest('[data-c]'), a = e.target.closest('[data-a]');
+      const c = e.target.closest('[data-c]'), a = e.target.closest('[data-a]'), x = e.target.closest('[data-asc]');
       if (c) { cur = c.dataset.c; sfx('ui_click'); draw(); }
+      else if (x) { asc = +x.dataset.asc; G.meta.asc = asc; sfx('ui_click'); draw(); }
       else if (a && a.dataset.a === 'back') title();
-      else if (a) { sfx('equip'); G.run = RUN.newRun(cur); save(); road(true); }
+      else if (a) { sfx('equip'); G.run = RUN.newRun(cur, '', undefined, asc); save(); road(true); }
     };
   };
   draw();
@@ -153,7 +161,7 @@ function resume() {
 }
 
 // ---------------------------------------------------------------------------------------------- the road
-const STOP = { fight: ['i-fight', 'A fight'], elite: ['i-elite', 'A champion'], boss: ['i-boss', 'The lord'], camp: ['i-camp', 'Campfire', 'Whet your blade or harden yourself'], shop: ['i-shop', 'Pedlar', 'Arms, charms, draughts'], shrine: ['i-shrine', 'Wayside shrine', 'A charm for the taking'] };
+const STOP = { fight: ['i-fight', 'A fight'], elite: ['i-elite', 'A champion'], boss: ['i-boss', 'The lord'], camp: ['i-camp', 'Campfire', 'Whet your blade, harden yourself, or temper your armour'], shop: ['i-shop', 'Pedlar', 'Arms, charms, draughts and a forge'], shrine: ['i-shrine', 'Wayside shrine', 'A charm for the taking'] };
 function topbar(where) { return `<div class="top"><span class="where">${where}</span><span class="coin"><img src="${A}ui/kit/icons/gold.webp" alt="">${G.run.gold}</span><button data-a="menu" aria-label="Menu">${ic('i-menu')}</button></div>`; }
 function heroStrip() {
   const r = G.run, t = RUN.totals(r), nd = RUN.need(r);
@@ -272,9 +280,10 @@ function chapterCard(r) {
   const go = () => { d.classList.add('out'); setTimeout(() => d.remove(), 450); };
   d.onclick = go; app.firstChild.appendChild(d); setTimeout(go, G.fast ? 900 : 2400);
 }
+const LEVEL = ['off', 'half', 'full'];   // G.meta.music / .sound: 0 off, 1 half, 2 full
 async function menu() {
-  const v = await modal('Aces of the Hollow', `<p class="dim" style="text-align:center">${esc(G.run.name)}, level ${G.run.lvl} · ${RUN.chapterOf(G.run).name}</p>`, [{ t: G.meta.mute ? 'Sound: off' : 'Sound: on', v: 'mute' }, { t: G.meta.brisk ? 'Pace: brisk' : 'Pace: steady', v: 'pace' }, { t: 'Rules', v: 'how' }, { t: 'Title', v: 'title' }, { t: 'Back', v: 0, cls: 'primary' }].map(b => ({ ...b, cls: (b.cls || '') + ' sm' })));
-  if (v === 'mute') { G.meta.mute = !G.meta.mute; setMute(G.meta.mute); save(); }
+  const v = await modal('Aces of the Hollow', `<p class="dim" style="text-align:center">${esc(G.run.name)}, level ${G.run.lvl} · ${RUN.chapterOf(G.run).name}${G.run.asc ? ` · ${RUN.ASCENSIONS[G.run.asc].name}` : ''}</p>`, [{ t: `Music: ${LEVEL[G.meta.music]}`, v: 'music' }, { t: `Sounds: ${LEVEL[G.meta.sound]}`, v: 'sound' }, { t: G.meta.brisk ? 'Pace: brisk' : 'Pace: steady', v: 'pace' }, { t: 'Rules', v: 'how' }, { t: 'Title', v: 'title' }, { t: 'Back', v: 0, cls: 'primary' }].map(b => ({ ...b, cls: (b.cls || '') + ' sm' })));
+  if (v === 'music' || v === 'sound') { G.meta[v] = (G.meta[v] + 2) % 3; volumes(); save(); sfx('ui_click'); return menu(); }
   else if (v === 'pace') { G.meta.brisk = !G.meta.brisk; save(); fxPace(); toast(G.meta.brisk ? 'Brisk: the foe plays quicker' : 'Steady: every card in its time'); }
   else if (v === 'how') help();
   else if (v === 'title') { save(); title(); }
@@ -321,14 +330,20 @@ function camp(node) {
   show(`<div class="bg" style="background-image:url(${A}tex/${RUN.chapterOf(r).tex}.png)"></div>${topbar('Campfire')}
     <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 1.6rem;gap:1.2rem">
       <div class="big-ic" style="color:#f0a53a;filter:drop-shadow(0 0 2rem #f06a1a)">${ic('i-camp')}</div>
-      <div class="panel" style="padding:1rem 1.4rem;text-align:center"><p>The fire is small and the dark is wide. There is time for one thing before it burns down.</p></div>
+      <div class="panel" style="padding:1rem 1.4rem;text-align:center"><p>The fire is small and the dark is wide. There is time for one thing before it burns down.${r.temper ? '' : ' <span class="dim">(Armour is tempered once a journey.)</span>'}</p></div>
       <button class="btn big primary" data-a="hone">Whet the blade · +1 Attack</button>
       <button class="btn big" data-a="tough">Harden yourself · +${RUN.GRIT} Life</button>
+      ${!r.temper ? `<button class="btn big" data-a="temper">Temper armour · +1 Armour</button>`
+        : `<button class="btn big" data-a="brew" ${r.potions >= RUN.MAX_POTIONS ? 'disabled' : ''}>Brew a Red Draught${r.potions >= RUN.MAX_POTIONS ? ' · belt full' : ''}</button>`}
     </div>${heroStrip()}`, 'road');
   app.firstChild.onclick = e => {
     const a = e.target.closest('[data-a]'); if (!a || a.disabled) return;
-    if (a.dataset.a === 'kit') return kit(); if (a.dataset.a === 'menu') return menu();
-    if (a.dataset.a === 'tough') { RUN.toughen(r); sfx('heal'); toast(`+${RUN.GRIT} Life`); } else { RUN.hone(r); sfx('equip'); toast('+1 Attack'); }
+    const k = a.dataset.a;
+    if (k === 'kit') return kit(); if (k === 'menu') return menu();
+    if (k === 'tough') { RUN.toughen(r); sfx('heal'); toast(`+${RUN.GRIT} Life`); }
+    else if (k === 'temper') { RUN.temper(r); sfx('equip'); toast('+1 Armour'); }
+    else if (k === 'brew') { r.potions++; sfx('potion'); toast('A Red Draught'); }
+    else { RUN.hone(r); sfx('equip'); toast('+1 Attack'); }
     leave();
   };
 }
@@ -336,23 +351,26 @@ function camp(node) {
 function shop(node) {
   const r = G.run;
   node.stock ||= { ...RUN.shopStock(r), sold: [] };
-  const s = node.stock;
+  const s = node.stock; s.forge ??= RUN.forgeCost(r);   // (a pedlar met in an older save)
   const draw = () => {
     show(`<div class="bg" style="background-image:url(${A}tex/${RUN.chapterOf(r).tex}.png)"></div>${topbar('The Pedlar')}
       <div class="pedlar"><i class="${s.sold.length ? 'happy' : 'idle'}"></i><div class="panel say2">${s.sold.length ? 'A fine choice. It will outlive you, with luck.' : 'Steel, charms, a draught for the road. Coin first, traveller.'}</div></div>
       <div class="panel" style="flex:1;min-height:0;margin:0 1rem 0;padding:.4rem 1rem;overflow:auto">
-        ${s.items.map(id => { const it = ITEMS_BY[id], p = RUN.price(it), gone = s.sold.includes(id); return itemRow(it, `<button class="btn sm ${gone ? '' : 'primary'}" data-buy="${id}" ${gone || r.gold < p ? 'disabled' : ''}>${gone ? 'Sold' : p + ' g'}</button>`); }).join('')}
+        ${s.items.map(id => { const it = ITEMS_BY[id], p = RUN.price(it), gone = s.sold.includes(id); return itemRow(it, `<button class="btn sm ${gone ? '' : 'primary'}" data-buy="${id}" ${gone || r.gold < p ? 'disabled' : ''}>${gone ? 'Sold' : p + ' g'}</button>`, id === s.featured ? 'data-feat="1"' : ''); }).join('')}
+        <div class="it"><div class="ic sock"><img src="${A}ui/kit/icons/slot_main.webp" alt=""></div><div class="tx"><b>The Forge</b><span>${s.forged ? 'The coals are spent for this visit.' : 'Once a visit: hone your blade (+1 Attack) or harden yourself (+' + RUN.GRIT + ' Life).'}</span></div>
+          <span class="col">${['atk', 'hp'].map(w => `<button class="btn sm ${s.forged ? '' : 'primary'}" data-forge="${w}" ${s.forged || r.gold < s.forge ? 'disabled' : ''}>${w === 'atk' ? '+1 Atk' : '+' + RUN.GRIT + ' Life'} · ${s.forge} g</button>`).join('')}</span></div>
         <div class="it"><div class="ic sock"><img src="${A}ui/potion_red.png" alt="" class="good"></div><div class="tx"><b>Red Draught</b><span>Mends 35% of your life in a fight. You carry ${r.potions} of ${RUN.MAX_POTIONS}.</span></div><button class="btn sm primary" data-a="pot" ${r.gold < s.potion || r.potions >= RUN.MAX_POTIONS ? 'disabled' : ''}>${r.potions >= RUN.MAX_POTIONS ? 'Belt full' : s.potion + ' g'}</button></div>
       </div>
       <div style="padding:1rem 1rem 0;display:flex;gap:1rem"><button class="btn" style="flex:1" data-a="reroll" ${r.gold < RUN.rerollCost(s.rolls || 0) ? 'disabled' : ''}>Fresh wares · ${RUN.rerollCost(s.rolls || 0)} g</button><button class="btn primary" style="flex:1" data-a="leave">To the road</button></div>${heroStrip()}`, 'road');
     app.firstChild.onclick = async e => {
-      const b = e.target.closest('[data-buy]'), a = e.target.closest('[data-a]');
+      const b = e.target.closest('[data-buy]'), a = e.target.closest('[data-a]'), fg = e.target.closest('[data-forge]');
+      if (fg && !fg.disabled) { r.gold -= s.forge; s.forged = 1; RUN.forge(r, fg.dataset.forge); sfx('equip'); toast(fg.dataset.forge === 'atk' ? '+1 Attack' : `+${RUN.GRIT} Life`); save(); draw(); return; }
       if (b && !b.disabled) { const id = b.dataset.buy, p = RUN.price(ITEMS_BY[id]); if (await acquire(id)) { r.gold -= p; s.sold.push(id); sfx('coin'); save(); } draw(); return; }
       if (!a || a.disabled) return;
       const k = a.dataset.a;
       if (k === 'kit') return kit(); if (k === 'menu') return menu();
       if (k === 'pot') { r.gold -= s.potion; r.potions++; sfx('coin'); save(); draw(); }
-      else if (k === 'reroll') { r.gold -= RUN.rerollCost(s.rolls || 0); s.rolls = (s.rolls || 0) + 1; s.items = RUN.shopStock(r).items; s.sold = []; sfx('ui_open'); save(); draw(); }
+      else if (k === 'reroll') { r.gold -= RUN.rerollCost(s.rolls || 0); s.rolls = (s.rolls || 0) + 1; const n = RUN.shopStock(r); s.items = n.items; s.featured = n.featured; s.sold = []; sfx('ui_open'); save(); draw(); }
       else if (k === 'leave') leave();
     };
   };
@@ -380,7 +398,7 @@ function battle(node, saved) {
   music(f.kind === 'boss' ? 'boss' : 'fight');
   const ch = RUN.chapterOf(r);
   show(`<div class="bg" style="background-image:url(${A}tex/${ch.tex}.png)"></div>
-    ${topbar(`Stop ${stopNo(r, r.row + 1)} · Round 1`)}
+    ${topbar(`Stop ${stopNo(r, r.row + 1)} · Round 1`).replace('<span class="coin">', '<span class="deckc" id="deckc" role="status"></span><span class="coin">')}
     <div class="foe"><div class="art" id="fart"><canvas></canvas></div>
       <div class="info"><div class="nm ${f.kind === 'boss' ? 'boss' : ''}">${esc(f.name)}</div>
         <div class="row"><button class="chip hot" data-style="${f.style}">${STYLES[f.style].name}</button><button class="chip sk" id="fsk"></button>${f.traits.map(t => `<button class="chip" data-trait="${t}">${TRAITS[t].name}</button>`).join('')}</div>
@@ -431,17 +449,30 @@ function sync(deal) {
   const nx = BT.nextFoeSkill(B), fsk = $('#fsk');
   if (nx) { fsk.dataset.fsk = nx.id; fsk.classList.toggle('soon', nx.in === 1); fsk.innerHTML = `${BT.FOE_SKILLS[nx.id].name} <i>${nx.in === 1 ? 'next turn' : 'in ' + nx.in}</i>`; } else fsk.hidden = true;
   $('.top .where').textContent = `Stop ${stopNo(G.run, G.run.row + 1)} · Round ${B.deal}`;
+  deckCount();
   const hand = $('#hand'), had = new Set($$('.card', hand).map(e => e.dataset.id));
   hand.className = `hand n${H.hand.length} ${mine ? '' : 'off'}`;
   hand.innerHTML = H.hand.map(c => cardHTML(c, (c.id === G.sel ? 'sel ' : '') + (deal || !had.has(String(c.id)) ? 'new' : ''))).join('');
   const bs = $('#bskill'); bs.innerHTML = `<s style="transform:scaleY(${Math.min(1, H.res / k.cost)})"></s>${skillIcon(G.run.cls)}<span>${k.name}</span><u class="res">${k.cost}</u>`; bs.disabled = !mine || !BT.canSkill(B); bs.classList.toggle('arm', G.aim); bs.classList.toggle('on', !bs.disabled);
   const bp = $('#bpot'); bp.innerHTML = `<img src="${A}ui/potion_red.png" alt=""><span>Draught</span><u>${H.potions}</u>`; bp.disabled = !mine || H.potions <= 0 || H.hp >= H.max;
   $('#bredraw').disabled = !mine || !BT.canRedraw(B);
-  $('#bend').disabled = !mine; $('#bend').textContent = B.struck ? 'End Turn' : 'Pass';
-  $('#say').textContent = B.over >= 0 ? '' : G.aim ? 'Choose a card on the Slab' : mine ? (B.pend != null ? 'Now the card across the Slab' : B.strikes <= 0 ? 'Your strike is made' : !BT.hasMove(B) ? (H.hand.length < 2 ? 'A turn lays two cards: pass or redraw' : 'No pair of stones lies open: pass') : B.struck ? 'Strike again' : 'Lay two cards across the Slab') : B.turn === 1 ? `${F.name.split(' ').slice(-1)[0]} is thinking…` : '';
+  $('#bend').disabled = !mine; $('#bend').textContent = B.struck ? 'End Turn' : 'Pass'; $('#bend').classList.toggle('ready', mine && waits(B));
+  $('#say').textContent = B.over >= 0 ? '' : G.aim ? 'Choose a card on the Slab' : mine ? (B.pend != null ? 'Now the card across the Slab' : B.strikes <= 0 ? (waits(B) ? 'Strike made: End Turn when ready' : 'Your strike is made') : !BT.hasMove(B) ? (H.hand.length < 2 ? 'A turn lays two cards: pass or redraw' : 'No pair of stones lies open: pass') : B.struck ? 'Strike again' : 'Lay two cards across the Slab') : B.turn === 1 ? `${F.name.split(' ').slice(-1)[0]} is thinking…` : '';
   hints();
   coach(mine);
 }
+/** The shared deck as the hero can know it: the cards left in it, and the two jokers less those seen (on the Slab, swept, in
+ *  the hero's hand, or seen going into the foe's): a joker the foe drew unseen still counts as unseen. */
+function deckCount() {
+  const B = G.B, el = $('#deckc'); if (!B || !el) return;
+  const F = B.sides[1], seen = new Set(F.shown || []);
+  const jk = B.deck.filter(c => c.w && !c.fleeting).length + F.hand.filter(c => c.w && !c.fleeting && !seen.has(c.id)).length;
+  el.innerHTML = `<i class="cb"></i>${B.deck.length}<span class="jk ${jk ? 'on' : ''}">★ ${jk}</span>`;
+  el.setAttribute('aria-label', `${B.deck.length} cards in the deck; ${jk} joker${jk === 1 ? '' : 's'} not yet seen`);
+  el.title = el.getAttribute('aria-label');
+}
+/** After the strike, does the turn wait for the hero? Only while a skill is ready, or a draught with life low enough to want it. */
+const waits = B => B.over < 0 && B.turn === 0 && (BT.canSkill(B) || (B.sides[0].potions > 0 && B.sides[0].hp < B.sides[0].max * 0.5));
 /** A traveller's first fights come with a word at the right moment, each said once (G.meta.tips): [id, when, done, text]. */
 const TIPS = [
   ['lay', B => true, B => B.laid > 0, 'Nine cards lie in the middle of the Slab. Every turn you lay two cards on the rim, across from each other: on the two ends of a row, column or diagonal through the middle, to bring it to five, and you strike with the hand it makes. Tap a card in your hand, then a lit stone.'],
@@ -541,7 +572,8 @@ async function onTap(e) {
 async function act(ev, stay) {
   const B = G.B; G.busy = true; sync();
   await play(ev); if (G.B !== B) return;
-  if (B.over < 0 && B.turn === 0 && !stay && (B.left <= 0 || B.strikes <= 0 || !B.sides[0].hand.length)) { await wait(250); await play(BT.endTurn(B)); }
+  // the strike is made: the turn passes by itself, unless a skill or a draught could still be wanted (then End Turn passes it)
+  if (B.over < 0 && B.turn === 0 && !stay && (B.left <= 0 || B.strikes <= 0 || !B.sides[0].hand.length) && !waits(B)) { await wait(250); await play(BT.endTurn(B)); }
   if (G.B !== B) return;
   G.busy = false; save();
   if (B.over >= 0) return finish();
@@ -646,10 +678,10 @@ async function play(ev, foe) {
       case 'line': {
         if (bn) { await bn; bn = null; }
         const sc = !!e.hit;
-        for (let i = 0; i < 5; i++) { const c = $(`.cell[data-c="${e.cells[i]}"] .card`); if (c) c.classList.add('lit', ...(sc ? [] : ['dull'])); sfx('tick', { rate: 1 + i * 0.12 + (sc ? 0 : -0.3) }); await wait(75); }
+        for (let i = 0; i < 5; i++) { const c = $(`.cell[data-c="${e.cells[i]}"] .card`); if (c) c.classList.add('lit', ...(sc ? [] : ['dull'])); sfx('tick', { rate: sc ? [1, 1.125, 1.26, 1.5, 1.68][i] : 0.75 - i * 0.03 }); await wait(75); }
         if (e.w === 0 && sc) { G.run.stats.lines++; if (e.hand.rank > (G.run.stats.hand || 0)) G.run.stats.hand = e.hand.rank; }
         const runes = sc ? e.hit.lv.map((l, s) => l ? `${SUITS[s].rune}${l > 1 ? ' ' + 'I'.repeat(l) : ''}` : '').filter(Boolean) : [];
-        const sub = sc ? [`× ${e.hit.mult}`, e.combo ? 'Double line' : '', e.hit.mark ? 'Doubled' : '', e.hit.chilled ? 'Chilled' : '', ...runes].filter(Boolean).join(' · ') : 'The line is spent for nothing';
+        const sub = sc ? [`× ${e.hit.mult}`, e.combo ? 'Double line' : '', e.hit.mark ? 'Doubled' : '', e.hit.chilled ? 'Chilled' : '', e.hit.capped ? 'Held back' : '', ...runes].filter(Boolean).join(' · ') : 'The line is spent for nothing';
         if (sc) sfx(e.hand.rank >= 6 ? 'chord' : e.hand.rank >= 3 ? 'note2' : 'note');
         bn = banner(e.hand.name, sub, `t${e.hand.rank} ${e.w === 1 ? 'foe' : ''}`, sc ? 620 + e.hand.rank * 40 : 420, e.k < 5 ? (e.k <= 2 ? 79 : 21) : 50);
         if (sc) {                                   // the striker's own blow crosses the Slab (strikes.js); the damage shows as it lands
@@ -683,7 +715,7 @@ async function play(ev, foe) {
         bump(art[1], 'lunge-d'); const kb = banner(k.name, k.text, 'foe fsk', 1250, 24); await wait(250); fskillFx(e); await kb;
         if (e.id === 'seal') for (const i of e.cells) { setCell(i, { seal: 1 }); await wait(160); }
         if (e.id === 'jumble') { for (const [i] of e.cells) { const c = $(`.cell[data-c="${i}"] .card`); if (c) c.classList.add('gone'); } await wait(400); for (const [i, c] of e.cells) setCell(i, c, 'in'); sfx('place'); }
-        if (e.id === 'filch' && e.card) { const c = $(`#hand .card[data-id="${e.card.id}"]`); if (c) c.classList.add('gone'); float(0, 'Stolen', 'note'); await wait(420); }
+        if (e.id === 'filch' && e.card) { const c = $(`#hand .card[data-id="${e.card.id}"]`); if (c) c.classList.add('gone'); float(0, e.drew ? 'Stolen: you draw anew' : 'Stolen', 'note'); await wait(420); }
         sync(); G.busy = true; await wait(250);
         break; }
       case 'hurt':
@@ -696,7 +728,8 @@ async function play(ev, foe) {
         await wait(e.why === 'line' ? 380 : 300);
         break;
       case 'heal': hp[e.w] += e.n; setBar(bars[e.w], hp[e.w], B.sides[e.w].max); float(e.w, '+' + e.n, 'heal'); sfx('heal'); if (FX.live()) { const [x, y] = sideAt(e.w); FX.motes(x, y + 14, 8 + Math.min(10, e.n), ['#ffffff', '#d0ffd0', '#70e070', '#208020'], e.w ? 34 : 22, -60, 0.9, 1.5); } await wait(260); break;
-      case 'status': float(e.w, { burn: 'Burning', chill: 'Chilled', frozen: 'Frozen' }[e.s], e.s === 'burn' ? 'note burn' : 'ice'); sfx(e.s === 'burn' ? 'fire' : 'cold');
+      case 'status': if (e.s === 'cleansed') { float(e.w, 'Cleansed', 'heal'); await wait(200); break; }
+        float(e.w, { burn: 'Burning', chill: 'Chilled', frozen: 'Frozen' }[e.s], e.s === 'burn' ? 'note burn' : 'ice'); sfx(e.s === 'burn' ? 'fire' : 'cold');
         if (FX.live()) { const [x, y] = sideAt(e.w); if (e.s === 'burn') FX.burning(x, y + (e.w ? 30 : 14), e.w ? 26 : 16, 0.7); else if (e.s === 'frozen') FX.frostBurst(x, y, 1.3); else FX.flakes(x, y, 10); }
         await wait(200); break;
       case 'frozen': float(e.w, 'Frozen: turn lost', 'ice'); sfx('cold'); if (FX.live()) { const [x, y] = sideAt(e.w); FX.frostBurst(x, y, 1); } await wait(700); break;
@@ -756,12 +789,13 @@ async function spoils(sp) {
 
 function ending(won) {
   const r = G.run, ch = RUN.chapterOf(r);
-  if (won) { G.meta.wins++; G.meta.best = CHAPTERS.length * ROAD.length; G.meta.bestName = 'the Throne'; }
+  if (won) { G.meta.wins++; G.meta.best = CHAPTERS.length * ROAD.length; G.meta.bestName = 'the Throne'; G.meta.maxAsc = Math.max(G.meta.maxAsc ?? -1, r.asc || 0); }
   save(); music(won ? 'title' : null); if (won) sfx('levelup');
   show(`<h1>${won ? 'The Table Is Yours' : 'You Fell'}</h1>
     <p class="dim" style="font-style:italic">${won ? 'The last hand lies burning on the Slab, and Castle Velscour has no lord to deal another.' : `${esc(r.name)} lies on ${ch.name}. The cards are gathered up for the next traveller.`}</p>
     <div class="panel"><table class="tbl">
       <tr><td>Calling</td><td>${CLASSES[r.cls].name}, level ${r.lvl}</td></tr>
+      ${r.asc ? `<tr><td>Ascension</td><td>${RUN.ASCENSIONS[r.asc].name}</td></tr>` : ''}
       <tr><td>Reached</td><td>${won ? 'The end of the road' : `${ch.name}, stop ${r.row + 2}`}</td></tr>
       <tr><td>Foes felled</td><td>${r.stats.kills}</td></tr>
       <tr><td>Stars</td><td>${r.stats.stars} of ${r.stats.kills * 3}</td></tr>
@@ -776,7 +810,7 @@ function ending(won) {
 
 // ---------------------------------------------------------------------------------------------- start
 (async () => {
-  load(); setMute(G.meta.mute); setTimeout(preloadCards, 400);
+  load(); volumes(); setTimeout(preloadCards, 400);
   const q = new URLSearchParams(location.search);
   G.fast = q.has('fast') || q.has('turbo'); G.turbo = q.has('turbo');
   try { setBestiary(await (await fetch(A + 'bestiary.json')).json()); }

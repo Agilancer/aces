@@ -1,11 +1,11 @@
 // ACES OF THE HOLLOW — who you are, what you carry, where the road goes and what waits on it.
 export const CLASSES = {
-  paladin: { icon: [1, 3], name: 'Paladin', hp: 76, atk: 5, skill: 'heal', perks: { armor: 1 }, passive: 'Aegis', ptext: 'Every blow against you lands 1 lighter.', play: "Hard to wound and slow to fall; mends when it counts." },
+  paladin: { icon: [1, 3], name: 'Paladin', hp: 88, atk: 5, skill: 'heal', perks: { armor: 1, aegis: 1 }, passive: 'Aegis', ptext: 'Every blow against you lands 1 lighter, and 2 lighter from level 10.', play: "Hard to wound and slow to fall; mends when it counts." },
   barbarian: { icon: [8, 0], name: 'Barbarian', hp: 90, atk: 5, skill: 'bloodlust', perks: { rage: 1 }, passive: 'Rage', ptext: 'Each tenth of your life lost adds a tenth to your blows (to +60%).', play: "Grows deadlier as it bleeds. Bloodlust strikes two lines in one turn." },
-  rogue: { icon: [0, 1], name: 'Rogue', hp: 84, atk: 5, skill: 'palm', perks: { handSize: 1, sleight: 1 }, passive: 'Deep Sleeves', ptext: 'You hold five cards, and a Redraw deals you a new hand without ending your turn.', play: "Many cards, many choices. Palm lifts the card your foe was counting on." },
-  wizard: { icon: [1, 0], name: 'Wizard', hp: 70, atk: 5, skill: 'immolate', perks: { runeAll: 1 }, passive: 'Runecraft', ptext: 'Suit runes wake with two cards of a suit and bite one step harder.', play: "Every suit wakes a rune. Frail, but the Slab burns for you." },
-  necromancer: { icon: [3, 1], name: 'Necromancer', hp: 66, atk: 5, skill: 'exhume', perks: { tithe: 3 }, passive: 'Soul Tithe', ptext: 'Whenever a line is struck, by either of you, you mend 3.', play: "Every struck line feeds you, and a Hollow card makes any hand." },
-  ranger: { icon: [6, 0], name: 'Ranger', hp: 84, atk: 5, skill: 'mark', perks: { diag: 0.5, rim: 0.5 }, passive: 'Keen Eye', ptext: 'Your diagonals and the four lines along the rim hit half again as hard.', play: "Strikes hardest along the long diagonals and the rim. Mark Prey doubles the blow." },
+  rogue: { icon: [0, 1], name: 'Rogue', hp: 80, atk: 5, skill: 'palm', perks: { handSize: 1, sleight: 1 }, passive: 'Deep Sleeves', ptext: 'You hold five cards, and a Redraw deals you a new hand without ending your turn.', play: "Many cards, many choices. Palm lifts the card your foe was counting on." },
+  wizard: { icon: [1, 0], name: 'Wizard', hp: 70, atk: 5, skill: 'immolate', perks: { runeAt: 2, runeAll: 1 }, passive: 'Runecraft', ptext: 'Suit runes wake with two cards of a suit and bite one step harder.', play: "Every suit wakes a rune. Frail, but the Slab burns for you." },
+  necromancer: { icon: [3, 1], name: 'Necromancer', hp: 68, atk: 5, skill: 'exhume', perks: { tithe: 2 }, passive: 'Soul Tithe', ptext: 'Whenever a line scores, by either of you, you mend 2.', play: "Every scoring line feeds you, and a Hollow card makes any hand." },
+  ranger: { icon: [6, 0], name: 'Ranger', hp: 80, atk: 5, skill: 'mark', perks: { diag: 0.6, rim: 0.6 }, passive: 'Keen Eye', ptext: 'Your diagonals and the four lines along the rim hit 60% harder.', play: "Strikes hardest along the long diagonals and the rim. Mark Prey doubles the blow." },
 };
 
 // a weapon's picture is a held-gear icon of Hollowbound's (assets/sprites/held/<set>: sheet size, the 48px icon's corner); a charm's one of the goods
@@ -36,7 +36,7 @@ export const ITEMS = [
   A('plate', 'Thornwall Plate', 3, 20, { armor: 1 }, 'Blows land 1 lighter.'),
   A('ossuary', 'Ossuary Plate', 4, 26, { armor: 2 }, 'Blows land 2 lighter.'),
   A('harness', "Castellan's Harness", 5, 40, { armor: 2 }, 'Blows land 2 lighter.'),
-  C('die', 'Loaded Die', 3, { hand: { pair: 1 } }, 'Pairs strike +1.'),
+  C('die', 'Loaded Die', 2, { hand: { pair: 1 } }, 'Pairs strike +1.'),
   C('skulls', 'Twin Skulls', 1, { hand: { twopair: 1 } }, 'Two Pair strikes +1.'),
   C('knot', "Hangman's Knot", 2, { hand: { three: 2 } }, 'Three of a Kind strikes +2.'),
   C('road', "Pilgrim's Road", 1, { hand: { straight: 4 } }, 'Straights strike +4.'),
@@ -54,7 +54,7 @@ export const ITEMS = [
   C('lens', "Seer's Lens", 1, { rim: 0.5 }, 'Lines along the rim hit half again as hard.'),
   C('first', 'First Blood', 2, { firstBlood: 1 }, 'Your first struck line of a fight hits double.'),
   C('purse', "Miser's Purse", 1, { goldPct: 0.3 }, 'Find 30% more gold.'),
-  C('beads', 'Prayer Beads', 1, { res: 3 }, 'Begin each fight with 3 Resolve.'),
+  C('beads', 'Prayer Beads', 1, { res: 4 }, 'Begin each fight with 4 Resolve.'),
   C('knife', 'Crooked Knife', 2, { diag: 0.5 }, 'Diagonals hit half again as hard.'),
   C('censer', 'Vigil Censer', 2, { resLine: 1 }, 'A struck line gives 1 more Resolve.'),
 ];
@@ -74,14 +74,15 @@ export const TRAITS = {
   att3: { name: 'Gravebound', text: 'Its Graves leech a step more.' },
 };
 
-// A foe's style: its plan (how its wits weigh a move: `ai` in battle.js `think`) and the skills that come round every `every` turns.
+// A foe's style: its plan (how its wits weigh a move: `ai` in battle.js `think`) and the skills that come round every `every` turns;
+// a lord of the later lands wears its own `traits` (TRAITS) rather than one by chance.
 export const STYLES = {
   brawler: { name: 'Brawler', plan: 'Takes the hardest blow on the Slab and never minds what it leaves you.', ai: { deny: 0 }, skills: ['howl'], every: 4 },
   mender: { name: 'Mender', plan: 'Plays a patient game and knits its wounds.', ai: { deny: 0.5 }, skills: ['mend'], every: 3 },
   cutpurse: { name: 'Cutpurse', plan: 'Spoils the lines it reckons you want, and lifts your best card.', ai: { deny: 0.9 }, skills: ['filch'], every: 4 },
   leech: { name: 'Bloodletter', plan: 'Trades blows gladly: it drinks back what it loses.', ai: { deny: 0.2 }, skills: ['drain'], every: 3 },
   hexer: { name: 'Hexer', plan: 'Chases its suits to wake their runes, and spits venom.', ai: { deny: 0.3, rune: 1.5 }, skills: ['venom'], every: 4 },
-  gambler: { name: 'Gambler', plan: 'Scorns a small hand and waits for a great one, with a Hollow card up its sleeve.', ai: { deny: 0.4, hold: 1 }, skills: ['stack'], every: 4 },
+  gambler: { name: 'Gambler', plan: 'Scorns a small hand and waits for a great one, with a Hollow card up its sleeve.', ai: { deny: 0.4, hold: 1 }, skills: ['stack'], every: 5 },
   warden: { name: 'Warden', plan: 'Fouls every line you want and stands behind a guard.', ai: { deny: 1.3 }, skills: ['bulwark'], every: 3 },
   sealer: { name: 'Sealer', plan: 'Seals the stones it reckons you were about to use.', ai: { deny: 0.8 }, skills: ['seal'], every: 3 },
   rimer: { name: 'Rimebinder', plan: 'Chills your hand so that your blows land lighter.', ai: { deny: 0.6, rune: 0.6 }, skills: ['frost'], every: 3 },
@@ -89,9 +90,9 @@ export const STYLES = {
   // the lords of the five lands
   warlord: { name: 'Warlord', plan: 'Howls, then strikes two lines in a turn. Keep your life high when the Onslaught comes.', ai: { deny: 0.3 }, skills: ['howl', 'onslaught'], every: 3 },
   gravecaller: { name: 'Gravecaller', plan: 'Deals itself Hollow cards and drinks your life between hands.', ai: { deny: 0.6, hold: 0.5 }, skills: ['stack', 'drain'], every: 3 },
-  castellan: { name: 'Castellan', plan: 'A wall: guard upon guard, and seals on the stones you need.', ai: { deny: 1.3 }, skills: ['bulwark', 'seal'], every: 2, perks: { seals: 2 } },
-  deepone: { name: 'Deep One', plan: 'Churns the Slab, chills your blows and poisons the water.', ai: { deny: 0.9, rune: 0.8 }, skills: ['jumble', 'frost', 'venom'], every: 2, perks: { deepFrost: 1 } },
-  dealer: { name: 'The Dealer', plan: 'Every trick of the road at once: it steals, stacks, seals and strikes twice.', ai: { deny: 1 }, skills: ['filch', 'stack', 'seal', 'onslaught'], every: 2, perks: { seals: 2 } },
+  castellan: { name: 'Castellan', plan: 'A wall: guard upon guard, and seals on the stones you need.', ai: { deny: 1.3 }, skills: ['bulwark', 'seal'], every: 2, perks: { seals: 2 }, traits: ['armoured', 'thorned'] },
+  deepone: { name: 'Deep One', plan: 'Churns the Slab, chills your blows, poisons the water and drinks deep.', ai: { deny: 0.9, rune: 0.8 }, skills: ['jumble', 'frost', 'venom', 'drain'], every: 2, perks: { deepFrost: 1 }, traits: ['att2', 'regen'] },
+  dealer: { name: 'The Dealer', plan: 'Every trick of the road at once: it steals, stacks, seals and strikes twice.', ai: { deny: 1 }, skills: ['filch', 'stack', 'seal', 'onslaught'], every: 2, perks: { seals: 2 }, traits: ['cunning', 'quick'] },
 };
 
 // The road: five lands of Velscour, one winding path through each, twelve stops ending in its lord. `styles`: who fights how there.

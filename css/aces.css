@@ -314,3 +314,12 @@ p.won{text-align:center;margin:0}.won .stars{font-size:3rem;gap:.4rem}
 .cell .card.w{box-shadow:0 0 0 .16em #c39cff,0 0 1.2em .3em rgba(170,100,255,.85)}
 .cell .card.w:after{content:"WILD";position:absolute;left:50%;bottom:.55em;transform:translateX(-50%);font:900 1.7em/1 var(--head);letter-spacing:.1em;color:#f4e8ff;padding:.15em .45em .1em;background:rgba(36,14,60,.82);border:.08em solid #b98cff;border-radius:.3em;text-shadow:0 0 .4em #a060ff;pointer-events:none}
 .fxl{position:absolute;left:0;top:0;width:100%;height:100%;z-index:4;pointer-events:none}
+/* the pick's ascension, the deck's count, a featured ware, an End Turn that waits */
+.pick .asc{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin:.6rem 1.2rem 0;padding:0 .2rem}.pick .asc p{flex-basis:100%;margin:.1rem 0 0;font-size:1.15rem}
+.pick .asc .chip{cursor:pointer;height:2.6rem}.pick .asc .chip.on{color:#fff1cf;background:rgba(120,50,10,.6)}
+.top .deckc{display:flex;align-items:center;gap:.35rem;font-weight:700;color:#cdbf9a;white-space:nowrap}
+.top .deckc .cb{display:inline-block;width:1.3rem;height:1.8rem;border-radius:.2rem;background:url(../assets/cards/back.webp) center/cover;box-shadow:0 0 0 1px #5d4c2c}
+.top .deckc .jk{margin-left:.3rem;color:#8a7e66}.top .deckc .jk.on{color:#c88cff}
+.it[data-feat] .tx b::after{content:'Featured';margin-left:.6rem;padding:0 .5rem;font:700 1rem var(--head);letter-spacing:.05em;color:#ffd9a8;border:1px solid #a8551a;background:rgba(0,0,0,.5);vertical-align:middle}
+.it .col .btn{min-width:9rem}
+#bend.ready{animation:glow 1s infinite}
